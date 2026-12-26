@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Checks of the drawing code. Runs in the container: ./dev tests/check.sh
-# SEED=<number> takes other random cases than the usual ones.
+# Other random cases than the usual ones: ./dev env SEED=<number> tests/check.sh
 set -eu
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)
