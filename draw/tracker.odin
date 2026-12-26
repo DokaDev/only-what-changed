@@ -18,38 +18,46 @@ MAX_LIST :: 64
 List :: struct {
 	size:  Point, // of the screen
 	limit: int,
+	full:  Full,
 	count: int,
 	boxes: [MAX_LIST]Box,
 }
 
+// What to do with a full list and one more box.
+Full :: enum {
+	Join_Two, // join it with the box where that costs the least
+	One_Box, // make everything one box
+}
+
 // Two boxes are joined if the box around both has at most this many pixels more than the two together.
 // As much as one tile of 16x16. A guess at what a box of its own costs, not measured.
-JOIN :: 256
+JOIN :: #config(DRAW_JOIN, 256)
 
 // Boxes that come out never overlap: one for each run of marked tiles in a row of tiles.
+// With tiles as wide as the screen and one pixel high it is a mark for each line.
 Grid :: struct {
 	size:  Point, // of the screen
-	tile:  int, // width and height
+	tile:  Point, // width and height
 	tiles: Point,
 	words: int, // for one row of tiles
 	marks: []u64, // the lowest bit is the leftmost tile
 }
 
 @(require_results)
-make_list :: proc "contextless" (size: Point, limit: int) -> (t: Tracker, ok: bool) {
+make_list :: proc "contextless" (size: Point, limit: int, full := Full.Join_Two) -> (t: Tracker, ok: bool) {
 	if limit < 1 || limit > MAX_LIST {return}
-	return List{size = size, limit = limit}, true
+	return List{size = size, limit = limit, full = full}, true
 }
 
 // How many words of memory a grid needs.
-grid_words :: proc "contextless" (size: Point, tile: int) -> int {
+grid_words :: proc "contextless" (size, tile: Point) -> int {
 	tiles := (size + tile - 1) / tile
 	return (tiles.x + 63) / 64 * tiles.y
 }
 
 @(require_results)
-make_grid :: proc "contextless" (size: Point, tile: int, memory: []u64) -> (t: Tracker, ok: bool) {
-	if tile < 1 || len(memory) < grid_words(size, tile) {return}
+make_grid :: proc "contextless" (size, tile: Point, memory: []u64) -> (t: Tracker, ok: bool) {
+	if tile.x < 1 || tile.y < 1 || len(memory) < grid_words(size, tile) {return}
 	g := Grid{size = size, tile = tile, tiles = (size + tile - 1) / tile}
 	g.words = (g.tiles.x + 63) / 64
 	g.marks = memory[:g.words * g.tiles.y]
@@ -72,11 +80,6 @@ mark :: proc "contextless" (t: ^Tracker, box: Box) {
 	}
 }
 
-mark_only :: proc "contextless" (t: ^Tracker, boxes: []Box) {
-	unmark_all(t)
-	for b in boxes {mark(t, b)}
-}
-
 // for box in next(&tracker, &at), with `at` 0 at first
 next :: proc "contextless" (t: ^Tracker, at: ^int) -> (box: Box, ok: bool) {
 	switch &f in t {
@@ -92,7 +95,7 @@ next :: proc "contextless" (t: ^Tracker, at: ^int) -> (box: Box, ok: bool) {
 }
 
 // Joins the new box with the one in the list where that adds the fewest pixels, if it adds few or if the list
-// is full. The joined box is larger, so it is treated as a new one again: afterwards no two boxes are left that
+// is full and the rule says so. The joined box is larger, so it is treated as a new one again: afterwards no two boxes are left that
 // would be cheap to join.
 @(private)
 mark_list :: proc "contextless" (l: ^List, box: Box) {
@@ -105,6 +108,11 @@ mark_list :: proc "contextless" (l: ^List, box: Box) {
 			if more < fewest {best, fewest = i, more}
 		}
 		if best < 0 || (fewest > JOIN && l.count < l.limit) {break}
+		if fewest > JOIN && l.full == .One_Box {
+			for other in l.boxes[:l.count] {b = around(b, other)}
+			l.count = 0
+			break
+		}
 		b = around(b, l.boxes[best])
 		l.count -= 1
 		l.boxes[best] = l.boxes[l.count]

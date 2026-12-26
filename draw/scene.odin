@@ -6,11 +6,12 @@ Picture :: enum {
 	Moving_Box, // a box, its old and its new place
 	Two_Corners, // a small box in two opposite corners
 	Many, // small boxes, each at another random place in every frame
-	Text_Up, // a screen full of text moves up by one line
+	Text_Up, // a screen full of text moves up by one line or more
 	Everything, // every pixel
 }
 
 MAX_SIZE :: Point{3840, 2160}
+MAX_CELLS :: (MAX_SIZE.x / 8) * (MAX_SIZE.y / 16) // places for letters
 MAX_COUNT :: 4096 // boxes of `Many`
 SMALL :: 16 // width and height of the boxes of `Two_Corners` and `Many`
 
@@ -28,7 +29,9 @@ Scene :: struct {
 	font:             ^Font,
 	background, ink:  Colour,
 	columns, rows:    int, // of letters. The last ones may be cut off by the edge
-	letters:          [(MAX_SIZE.x / 8) * (MAX_SIZE.y / 16)]u8,
+	letters:          [MAX_CELLS]u8,
+	words:            bool, // the kind of text
+	lines:            int, // Text_Up: how many come new with each frame
 	layers:           [1 + MAX_COUNT]Layer, // the first one is a panel that stays
 	count:            int, // of layers
 	random:           u64,
@@ -39,21 +42,25 @@ Scene :: struct {
 
 // What a step changed. The boxes belong to the scene and hold until the next step.
 Change :: struct {
-	boxes: []Box, // together they cover every pixel that changed
-	up:    int, // more than 0: the picture moved up by this many lines,
-	rest:  []Box, // and if the old one is moved first, only this is left to draw
+	up:    int, // all letters moved up by this many pixels, new ones came in below. Layers stay where they are
+	boxes: []Box, // together they cover every pixel that changed for another reason
 }
 
-// The first frame. `count` is only used by `Many`. Fails if size or count are out of range.
+// The first frame. `count` is only used by `Many`, `lines` only by `Text_Up`. Letters are random in every cell,
+// or with `words` in lines of different length with blanks in between. Fails if a number is out of range.
 @(require_results)
-start :: proc "contextless" (s: ^Scene, picture: Picture, size: Point, count: int, seed: u64, font: ^Font) -> (ok: bool) {
+start :: proc "contextless" (
+	s: ^Scene, picture: Picture, size: Point, count: int, seed: u64, font: ^Font, lines := 1, words := false,
+) -> (ok: bool) {
 	if size.x <= 0 || size.y <= 0 || size.x > MAX_SIZE.x || size.y > MAX_SIZE.y {return}
 	if picture == .Many && (count < 0 || count > MAX_COUNT) {return}
+	if lines < 1 || lines > MAX_SIZE.y / CELL.y {return}
 	s.picture, s.size, s.font, s.random = picture, size, font, seed
+	s.lines, s.words = lines, words
 	s.background, s.ink = {16, 24, 40}, {200, 210, 220}
 	s.columns = (size.x + CELL.x - 1) / CELL.x
 	s.rows = (size.y + CELL.y - 1) / CELL.y
-	for &l in s.letters[:s.columns * s.rows] {l = any_letter(s)}
+	for row in 0 ..< s.rows {new_line(s, row)}
 
 	s.layers[0] = {{size / 2, size / 2 + size / 4 + 1}, {40, 120, 240}, 128}
 	s.count = 1
@@ -80,8 +87,7 @@ step :: proc "contextless" (s: ^Scene) -> (c: Change) {
 	switch s.picture {
 	case .Typing:
 		s.letters[s.cursor] = any_letter(s)
-		at := Point{s.cursor % s.columns, s.cursor / s.columns} * CELL
-		changed(s, &n, {at, at + CELL})
+		changed(s, &n, cell(s, s.cursor))
 		s.cursor = (s.cursor + 1) % (s.columns * s.rows)
 	case .Moving_Box:
 		l := &s.layers[1]
@@ -106,22 +112,17 @@ step :: proc "contextless" (s: ^Scene) -> (c: Change) {
 			changed(s, &n, l.box)
 		}
 	case .Text_Up:
-		all := s.letters[:s.columns * s.rows]
-		copy(all, all[s.columns:])
-		for &l in all[len(all) - s.columns:] {l = any_letter(s)}
-		changed(s, &n, {0, s.size})
-		// The panel does not move with the text. Its copy one line higher has to go as well.
-		panel := s.layers[0].box
-		changed(s, &n, {{0, s.size.y - CELL.y}, s.size})
-		changed(s, &n, panel)
-		changed(s, &n, {panel.from - {0, CELL.y}, panel.to - {0, CELL.y}})
-		return {boxes = s.changes[:1], up = CELL.y, rest = s.changes[1:n]}
+		stay := max(s.rows - s.lines, 0)
+		copy(s.letters[:stay * s.columns], s.letters[(s.rows - stay) * s.columns:])
+		for row in stay ..< s.rows {new_line(s, row)}
+		c.up = s.lines * CELL.y
 	case .Everything:
 		s.background = another_colour(s, s.background)
 		s.ink = another_colour(s, s.ink)
 		changed(s, &n, {0, s.size})
 	}
-	return {boxes = s.changes[:n]}
+	c.boxes = s.changes[:n]
+	return
 }
 
 // Draws what the box shows of the scene, from the background up. Twice gives the same as once.
@@ -135,6 +136,25 @@ paint :: proc "contextless" (s: ^Scene, to: ^Surface, clip: Box) {
 	for l in s.layers[:s.count] {
 		if l.amount == 255 {fill(to, b, l.box, l.colour)} else {blend(to, b, l.box, l.colour, l.amount)}
 	}
+}
+
+// The place of a letter.
+@(private)
+cell :: proc "contextless" (s: ^Scene, letter: int) -> Box {
+	at := Point{letter % s.columns, letter / s.columns} * CELL
+	return {at, at + CELL}
+}
+
+@(private)
+new_line :: proc "contextless" (s: ^Scene, row: int) {
+	line := s.letters[row * s.columns:][:s.columns]
+	if !s.words {
+		for &l in line {l = any_letter(s)}
+		return
+	}
+	// One in eight is empty. Letters from a to z, every sixth a blank.
+	length := 0 if below(s, 8) == 0 else 1 + below(s, s.columns)
+	for &l, i in line {l = u8('a' + below(s, 26)) if i < length && below(s, 6) > 0 else ' '}
 }
 
 @(private)

@@ -28,8 +28,9 @@ uses_all :: proc "contextless" (pixels: []u32, font: ^draw.Font, scene: ^draw.Sc
 		for box in draw.next(t, &at) {draw.copy_box(&s, &back, box)}
 	}
 	memory: [2][64 * 48]u32
+	cells: [8 * 3]u8
 	seen: [64 * 48]bool
-	screens, made := draw.make_screens(s, memory[0][:], memory[1][:], seen[:])
+	screens, made := draw.make_screens(s, memory[0][:], memory[1][:], cells[:], seen[:])
 	if !made {return false}
 	draw.first_frame(scene, &screens)
 	draw.frame(way, scene, draw.step(scene), &grid, &screens)

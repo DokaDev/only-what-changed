@@ -27,7 +27,7 @@ Surface :: struct {
 	watch:  ^Watch,
 }
 
-// Looks at every pixel that is drawn, whether its colour is in the old or in the new frame.
+// Looks at every pixel that is drawn or moved, whether its colour is in the old or in the new frame.
 Watch :: struct {
 	old, new: ^Surface,
 	seen:     []bool, // one for each pixel, lines without unused ends
@@ -68,7 +68,7 @@ fill :: proc "contextless" (s: ^Surface, clip, box: Box, c: Colour) {
 	}
 }
 
-// Amount 0 leaves what is there, 255 gives the colour alone.
+// Amount 0 leaves what is there, 255 gives the colour alone. Reads the surface, also if it is the screen.
 blend :: proc "contextless" (s: ^Surface, clip, box: Box, c: Colour, amount: u8) {
 	b := common(common(clip, whole(s)), box)
 	if empty(b) {return}
@@ -89,10 +89,14 @@ copy_box :: proc "contextless" (to, from: ^Surface, box: Box) {
 }
 
 // Every line takes the place of the one `lines` above it. The last ones stay as they are.
+// Reads the surface, also if it is the screen.
 move_up :: proc "contextless" (s: ^Surface, lines: int) {
 	for y in lines ..< s.size.y {
 		copy(line(s, y - lines, 0, s.size.x), line(s, y, 0, s.size.x))
-		when COUNT {s.copied += s.size.x}
+		when COUNT {
+			s.copied += s.size.x
+			look(s, y - lines, 0, s.size.x)
+		}
 	}
 }
 
@@ -119,20 +123,26 @@ mix :: #force_inline proc "contextless" (under, over: Colour, amount: u8) -> (c:
 	return
 }
 
-// `n` pixels of this stretch of a line were written just now.
+// `n` pixels of this stretch of a line were drawn just now.
 @(private)
 drew :: #force_inline proc "contextless" (s: ^Surface, y, from, to, n: int) {
 	when COUNT {
 		s.drawn += n
-		w := s.watch
-		if w == nil {return}
-		old, new := line(w.old, y, from, to), line(w.new, y, from, to)
-		seen := w.seen[y * s.size.x:][from:to]
-		for v, i in line(s, y, from, to) {
-			if v != old[i] && v != new[i] && !seen[i] {
-				seen[i] = true
-				w.between += 1
-			}
+		look(s, y, from, to)
+	}
+}
+
+// Only with COUNT, as it reads the surface.
+@(private)
+look :: proc "contextless" (s: ^Surface, y, from, to: int) {
+	w := s.watch
+	if w == nil {return}
+	old, new := line(w.old, y, from, to), line(w.new, y, from, to)
+	seen := w.seen[y * s.size.x:][from:to]
+	for v, i in line(s, y, from, to) {
+		if v != old[i] && v != new[i] && !seen[i] {
+			seen[i] = true
+			w.between += 1
 		}
 	}
 }
