@@ -12,10 +12,11 @@ What the CPU does with memory of the types WB, WC, WT and UC, as far as it matte
 | Intel 1 | [Software Developer's Manual, volume 1](https://cdrdv2.intel.com/v1/dl/getContent/671436) | 253665, 093, September 2026 |
 | Intel 3 | [the same, volume 3A](https://cdrdv2.intel.com/v1/dl/getContent/671190) | 253668, 093, September 2026 |
 | Intel opt | [Optimization Reference Manual, volume 1](https://cdrdv2.intel.com/v1/dl/getContent/671488) | 248966, 051, October 2026 |
+| Fog | [Agner Fog, Instruction tables](https://www.agner.org/optimize/instruction_tables.pdf), measured by the author | 2025-09-20 |
 
 | Source | Commit | Commit date | Read |
 |---|---|---|---|
-| Linux | [`a79543c`](https://github.com/torvalds/linux/tree/a79543c10b2022bbe6bc557a4c2f945f3b959e9e) | 2026-12-24 | `arch/x86/kvm`, `virt/kvm`, `arch/x86/mm/pat`, drivers for firmware framebuffers |
+| Linux | [`a79543c`](https://github.com/torvalds/linux/tree/a79543c10b2022bbe6bc557a4c2f945f3b959e9e) | 2026-12-24 | `arch/x86/kvm`, `virt/kvm`, `arch/x86/mm/pat`, `arch/x86/kernel/cpu/cacheinfo.c`, drivers for firmware framebuffers |
 | QEMU | [`90f5102`](https://github.com/qemu/qemu/tree/90f510207ed9b3dbef2ac81bd89fcbe0e8b07093) | 2026-12-26 | `hw/display`, `accel/kvm`, `target/i386`, `ui`, `system` |
 | EDK2 | [`09876a7`](https://github.com/tianocore/edk2/tree/09876a7a36445b4ee292264c069fb64ec8590a70) | 2026-12-26 | `OvmfPkg`, `MdeModulePkg`, `UefiCpuPkg` |
 | Limine | [`6fc3a95`](https://github.com/limine-bootloader/limine/tree/6fc3a9586270de622bf92391b031f7767ee9cd84) | 2026-12-16 | `common/lib/fb.c`, `common/mm` |
@@ -42,7 +43,7 @@ What the CPU does with memory of the types WB, WC, WT and UC, as far as it matte
 | Writes collected | yes | yes, but see below | yes | no |
 
 - AMD: AMD 2 §7.4, tables 7-2 and 7-3. Intel: Intel 3 §14.3, table 14-2. Both agree on the first four rows.
-- Collected for WT and WB: "allowed" in AMD 2 table 7-2 and in Intel 3 §14.3. Zen 5 §2.13.4 says that its buffers do not combine stores to UC, WP, WT and WB, except with instructions like `movnti`.
+- Collected for WT and WB: "allowed" in AMD 2 table 7-2 and in Intel 3 §14.3. Zen 3 §2.13.3 and Zen 5 §2.13.4 say that their buffers do not combine stores to UC, WP, WT and WB, except with instructions like `movnti`.
 - UC- is UC that can be overridden by WC in an MTRR (AMD 2 §7.8.1, Intel 3 §14.3).
 - CD is a kind of UC the CPU arrives at by itself, mostly when PAT and MTRR disagree. An access also looks into the caches, writes back a changed line and drops it (AMD 2 §7.4).
 - WC+ is WC that also looks into the caches of all CPUs. It appears only with nested paging (AMD 2 §7.4, §15.25.9).
@@ -118,18 +119,27 @@ Conclusion: the loader maps with entry 0, WB, so the framebuffer gets exactly th
 | `rep stos`, `rep movs`, Intel | in groups | in groups | element by element |
 | `rep stos`, `rep movs`, AMD | see below | not found | not found |
 | `movnti`, Intel | treated as WC: a cached line is thrown out, the store is collected and goes to memory | collected | stays UC |
-| `movnti`, AMD | collected (Zen 5 §2.13.4) | collected | not found |
+| `movnti`, AMD | collected (Zen 3 §2.13.3, Zen 5 §2.13.4) | collected | not found |
 
 - Intel: the fast form works in groups of elements and is used only if source and destination are both WB or WC (Intel 1 §7.3.9.3). Conclusion: with UC, `rep stosq` gives one write per 8 bytes, `rep stosb` one per byte. Clearing or copying with the largest element is right there.
 - Zen 5 §2.13.6: from the size of the third-level cache on, the string instructions write past the caches through the WC buffers. Below that, lines that are overwritten completely are not read first, in some configurations. The type of memory is not mentioned.
-- AMD 3 §1.2.6 advises the largest element for repeated moves, and warns that the repeat prefix can cost time to set up.
+- AMD 3 §1.2.6 advises the largest element for repeated moves. It warns that the repeat prefix can cost time to set up, and that with a variable count a plain loop can sometimes avoid that.
+- Short strings on Zen 2 to Zen 5: about one clock cycle per element or less (Fog, pp. 105, 117, 129, 146). These are lowest values; the type of memory is not named.
+- The cost of short strings into WC memory: not found, neither in the AMD volumes and guides nor in Fog. Zen 5 §2.13.6 says that all stores before a string instruction become visible before its first one, and all of its own before any later store. The Zen 3 guide says nothing on it.
+
+Conclusion: with WC, becoming visible means leaving the buffer. A string instruction for each short row could then wait every time until the row before has gone out to memory, and plain stores do not. If that is the reason, plain stores with `sfence` after each row are as slow.
+
+Further:
+
 - `movnti` on UC or WP memory: the type wins (Intel 1 §10.4.6.2). AMD 2 §7.5.2 lists it among the instructions that write to WC memory.
 - `movnti` is weakly ordered and needs `sfence` (AMD 3, `MOVNTI`; Intel 1 §10.4.6.2).
 - Reading from WC in blocks of 64 bytes exists as `movntdqa` (Intel 1 §5.10.3). It needs vector registers.
 
 Conclusion: on the framebuffer of QEMU, `movnti` makes ordinary memory behave like WC for writing, without any change to page tables. It can be compared with the PAT way as a check on whether the setting counts.
 
-## Changing the type of a page
+## Changing the type
+
+### A page
 
 Both makers ask for the same: never two mappings of one page with different kinds of type at the same time, and no leftovers.
 
@@ -140,13 +150,37 @@ Both makers ask for the same: never two mappings of one page with different kind
 | 3 | flush the page from the caches, only for a change from WB, WT or WP to UC or WC | map with the new type |
 | 4 | map with the new type | flush the caches; not needed if the CPU watches its own caches, CPUID 1 EDX bit 27 |
 
-- AMD gives the flush of the caches as a step in addition, after the TLB; whether it has to come before the new mapping is not said. Conclusion: before it is the safe order for both.
+- AMD gives the flush of the caches as a step in addition, after the flush of the TLB; whether it has to come before the new mapping is not said. Conclusion: before it is the safe order for both.
 - From UC or WC to anything: no flush of the caches (AMD 2 table 7-12).
-- Flushing: `clflush` for each line, or `wbinvd` if there are very many (Intel 3 §14.12.4).
-- Changing an entry of the PAT itself changes every page that uses it. All TLB entries have to go, global ones too, and the caches as above (Intel 3 §14.12.4). Conclusion: put WC into an entry that no page uses, then only the framebuffer is affected. SerenityOS uses entry 4 ([Processor.cpp L544-L554](https://github.com/SerenityOS/serenity/blob/091b027deb78b7944bb64656d0c5141f3c0b6fa2/Kernel/Arch/x86_64/Processor.cpp#L544-L554)), ToaruOS entry 7 ([main.c L271-L286](https://github.com/klange/toaruos/blob/60b54503807a38ae1f0692d44cf8b569301febbc/kernel/arch/x86_64/main.c#L271-L286)), the Limine protocol entry 5.
-- A PAT entry above 3 needs the PAT bit: bit 7 in a 4 KiB entry, bit 12 in a 2 MiB entry (AMD 2 §7.8.2).
+- An entry that goes from P=0 to P=1 needs no flush of the TLB (Intel 3 §5.10.4.3).
+- Global pages: a write to CR3 leaves them in the TLB. `invlpg` for the page or a change of CR4.PGE removes them (AMD 2 §5.5.3, Intel 3 §5.10.4.1).
+- Flushing the caches: `clflush` for each line, or `wbinvd` if there are very many (Intel 3 §14.12.4). On AMD `mfence` before and after the `clflush`es keeps them in order with other accesses (AMD 3, `CLFLUSH`).
+- Linux does not unmap first. It changes the entry in place, flushes the TLB, then the lines with `clflushopt` ([set_memory.c L2159-L2182](https://github.com/torvalds/linux/blob/a79543c10b2022bbe6bc557a4c2f945f3b959e9e/arch/x86/mm/pat/set_memory.c#L2159-L2182), [L460-L492](https://github.com/torvalds/linux/blob/a79543c10b2022bbe6bc557a4c2f945f3b959e9e/arch/x86/mm/pat/set_memory.c#L460-L492)).
 
 Two mappings with different types: AMD allows a mix inside WB, WT, WP and inside UC, WC, but not across; the result is stale data (AMD 2 §7.8.7). Intel does not support any mix, and names WC beside a cached one as the worst: a WC write may not look into the caches (Intel 3 §14.12.4). Conclusion: the loader maps the framebuffer once, at the direct map address. The kernel should change that mapping, not add a second.
+
+### The PAT register
+
+A new value changes every page that uses the entry. All affected TLB entries have to go, global ones too, and the caches where needed. Intel 3 §14.12.4 refers to the procedure for the MTRRs, §14.11.8:
+
+| Step | §14.11.8, some steps joined | Exception |
+|---|---|---|
+| 1 | all CPUs together, interrupts off | |
+| 2 | CR0.CD=1, NW=0 | |
+| 3 | `wbinvd` | may be left out if the CPU watches its own caches, but not from WB to UC for the memory of a device |
+| 4 | flush the TLB: clear CR4.PGE and PCIDE if set, else write CR3 to itself | |
+| 5 | write the register | |
+| 6 | flush the caches and the TLB again | the caches: not needed on Pentium 4, Xeon and P6, may be needed on later CPUs |
+| 7 | CR0.CD=0, NW=0, then CR4 as before | |
+| 8 | wait for all CPUs, interrupts on | |
+
+- AMD: a procedure for the register was not found. PAT and CR0.CD have to be the same on all CPUs (AMD 2 §7.8.6).
+- AMD: nothing was found that allows leaving out the flush of the caches. CPUID 1 EDX bit 27, by which Intel's CPUs report that they watch their own caches, is reserved (AMD 3, appendix E).
+- Linux leaves out `wbinvd` when the CPU reports that bit, for the MTRRs ([cacheinfo.c L650-L692](https://github.com/torvalds/linux/blob/a79543c10b2022bbe6bc557a4c2f945f3b959e9e/arch/x86/kernel/cpu/cacheinfo.c#L650-L692)). For the PAT alone it writes the register and flushes the TLB, nothing else ([memtype.c L226-L239](https://github.com/torvalds/linux/blob/a79543c10b2022bbe6bc557a4c2f945f3b959e9e/arch/x86/mm/pat/memtype.c#L226-L239)).
+- A PAT entry above 3 needs the PAT bit: bit 7 in a 4 KiB entry, bit 12 in a 2 MiB entry (AMD 2 §7.8.2).
+- WC sits in entry 1 in Linux, in entry 4 in SerenityOS ([Processor.cpp L544-L554](https://github.com/SerenityOS/serenity/blob/091b027deb78b7944bb64656d0c5141f3c0b6fa2/Kernel/Arch/x86_64/Processor.cpp#L544-L554)), in entry 7 in ToaruOS ([main.c L271-L286](https://github.com/klange/toaruos/blob/60b54503807a38ae1f0692d44cf8b569301febbc/kernel/arch/x86_64/main.c#L271-L286)), in entry 5 in the Limine protocol.
+
+Conclusion: the register is best written once, at the start, before any page uses an entry that changes. After that only page entries change, and the steps for a page are enough.
 
 ## Under KVM
 
