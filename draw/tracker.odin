@@ -95,8 +95,8 @@ next :: proc "contextless" (t: ^Tracker, at: ^int) -> (box: Box, ok: bool) {
 }
 
 // Joins the new box with the one in the list where that adds the fewest pixels, if it adds few or if the list
-// is full and the rule says so. The joined box is larger, so it is treated as a new one again: afterwards no two boxes are left that
-// would be cheap to join.
+// is full and the rule says so. The joined box is larger, so it is treated as a new one again: afterwards no two
+// boxes are left that would be cheap to join.
 @(private)
 mark_list :: proc "contextless" (l: ^List, box: Box) {
 	b := common(box, {0, l.size})

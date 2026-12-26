@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Puts single mistakes into a copy of draw/, one at a time, and sees whether the tests notice.
+"""Puts single mistakes into copies of draw/, one in each, and sees whether the tests notice.
 
-Runs in the container: ./dev tests/mistakes.py [part of a name]
+Runs in the container: DEV_CPUS=6 DEV_MEMORY=4g ./dev tests/mistakes.py [part of a name]
+As many at the same time as the container has processors, each needs about 500 MB.
 A line of the result: number, file, mistake, then the tests that failed or "NOT NOTICED".
 Mistakes that change nothing anybody could see are in WITHOUT_EFFECT, with the reason.
 Fails if another one is not noticed.
 """
+import concurrent.futures
 import os
 import re
 import shutil
@@ -157,53 +159,65 @@ WITHOUT_EFFECT = {
 }
 
 
-def test(folder):
-    """Names of the failed tests, or what else happened. Empty if all is well."""
-    command = ["odin", "test", "tests", "-o:speed", "-define:DRAW_COUNT=true", "-define:ODIN_TEST_FANCY=false",
-               "-out:" + os.path.join(folder, "run")]
-    try:
-        done = subprocess.run(command, cwd=folder, capture_output=True, text=True, timeout=180)
-    except subprocess.TimeoutExpired:
-        return "does not end"
+def workers():
+    """As many as the container may use processors: its limit is a share of time, not a number of processors."""
+    allowed = len(os.sched_getaffinity(0))
+    with open("/sys/fs/cgroup/cpu.max") as f:
+        quota, period = f.read().split()
+    return allowed if quota == "max" else max(1, min(allowed, int(quota) // int(period)))
+
+
+def copy(source, folder):
+    for part in "tests", "draw", "first-light/assets/font":
+        shutil.copytree(os.path.join(source, part), os.path.join(folder, part))
+
+
+def test(source, file="", right="", wrong=""):
+    """The tests with one mistake in a copy of its own. Names of those that failed, empty if all is well."""
+    with tempfile.TemporaryDirectory() as folder:
+        copy(source, folder)
+        if file:
+            path = os.path.join(folder, "draw", file + ".odin")
+            with open(path) as f:
+                text = f.read()
+            with open(path, "w") as f:
+                f.write(text.replace(right, wrong))
+        command = ["odin", "test", "tests", "-o:speed", "-thread-count:1", "-define:DRAW_COUNT=true",
+                   "-define:ODIN_TEST_FANCY=false", "-define:ODIN_TEST_THREADS=1", "-out:" + os.path.join(folder, "run")]
+        try:
+            done = subprocess.run(command, cwd=folder, capture_output=True, text=True, timeout=300)
+        except subprocess.TimeoutExpired:
+            return "does not end"
     said = done.stdout + done.stderr
-    names = re.search(r"ODIN_TEST_NAMES=(\S+)", said.split("To run only the failed test", 1)[-1])
     if done.returncode == 0:
         return ""
     if "Finished" not in said:
-        sys.exit("does not build: " + said[:1000])
+        raise RuntimeError("does not build: " + said[:1000])
+    names = re.search(r"ODIN_TEST_NAMES=(\S+)", said.split("To run only the failed test", 1)[-1])
     return names.group(1).replace("tests.", "").strip(",").replace(",", ", ") if names else "stopped"
 
 
 def main():
     wanted = sys.argv[1] if len(sys.argv) > 1 else ""
-    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    folder = tempfile.mkdtemp()
-    font = "first-light/assets/font"
-    shutil.copytree(os.path.join(here, "tests"), os.path.join(folder, "tests"))
-    shutil.copytree(os.path.join(here, "draw"), os.path.join(folder, "draw"))
-    shutil.copytree(os.path.join(here, font), os.path.join(folder, font))
-    failed = test(folder)
-    if failed:
-        sys.exit("without a mistake: " + failed)
-
+    chosen = [(n, m) for n, m in enumerate(MISTAKES, 1) if wanted in m[0] + ": " + m[1]]
     unnoticed = 0
-    for number, (file, name, right, wrong) in enumerate(MISTAKES, 1):
-        if wanted not in file + ": " + name:
-            continue
-        path = os.path.join(folder, "draw", file + ".odin")
-        with open(path) as f:
-            text = f.read()
-        if text.count(right) != 1:
-            sys.exit(f"{number} {file}: {name}: the text is there {text.count(right)} times")
-        with open(path, "w") as f:
-            f.write(text.replace(right, wrong))
-        noticed = test(folder)
-        with open(path, "w") as f:
-            f.write(text)
-        if not noticed and name in WITHOUT_EFFECT:
-            noticed = "without effect: " + WITHOUT_EFFECT[name]
-        unnoticed += not noticed
-        print(f"{number:3} {file}: {name}: {noticed or 'NOT NOTICED'}", flush=True)
+    # The repository may change while this runs, so all copies are made from a first one.
+    with tempfile.TemporaryDirectory() as source, concurrent.futures.ThreadPoolExecutor(workers()) as pool:
+        copy(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), source)
+        for number, (file, name, right, _) in chosen:
+            with open(os.path.join(source, "draw", file + ".odin")) as f:
+                found = f.read().count(right)
+            if found != 1:
+                sys.exit(f"{number} {file}: {name}: the text is there {found} times")
+        failed = test(source)
+        if failed:
+            sys.exit("without a mistake: " + failed)
+        results = pool.map(lambda c: test(source, c[1][0], c[1][2], c[1][3]), chosen)
+        for (number, (file, name, _, _)), noticed in zip(chosen, results):
+            if not noticed and name in WITHOUT_EFFECT:
+                noticed = "without effect: " + WITHOUT_EFFECT[name]
+            unnoticed += not noticed
+            print(f"{number:3} {file}: {name}: {noticed or 'NOT NOTICED'}", flush=True)
     print(f"not noticed: {unnoticed}")
     sys.exit(unnoticed > 0)
 
