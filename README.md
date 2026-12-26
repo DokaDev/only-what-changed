@@ -3,7 +3,7 @@
 Research notes: putting a picture on the screen without a graphics driver, all of it or only what changed, x86_64.
 The kernel writes the pixels itself, into the framebuffer the firmware set up.
 
-2026-12-26: started. Questions and plan, nothing tried yet.
+2026-12-26: started. The drawing code is being written, nothing measured yet.
 
 ## Questions
 
@@ -24,5 +24,13 @@ From the notes of [first-light](https://github.com/DokaDev/first-light):
 - 3840x2160 has about 8.3 million pixels. How long filling them takes on a real machine is not known.
 
 What is to be tried and how: [plan.md](docs/plan.md).
+
+## From reading
+
+- Of 13 systems read, nearly all draw in ordinary memory and copy. What changed is kept as one box, as a list or region of boxes, or per character cell.
+- No system compares whole pictures. The one that compares pixels does it in tiles of 16x16, only where something was marked.
+- Text consoles do not move pixels when text moves up. Four of them draw only the characters that are not the same as before at that place. Two kernel consoles move the pixels on the screen, and with that read from it.
+
+Sources: [existing-systems.md](docs/existing-systems.md).
 
 GPL-2.0-or-later.

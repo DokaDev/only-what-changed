@@ -13,6 +13,7 @@ The loader, the machine and the font of [first-light](https://github.com/DokaDev
 | 3 | ordinary memory | everything | everything |
 | 4 | ordinary memory | what changed | what changed |
 | 5 | ordinary memory | everything | what differs from the last frame, found by comparing |
+| 6 | ordinary memory | what changed | of that, the tiles that differ from the last frame |
 
 What changed is kept in one of these forms:
 
@@ -21,6 +22,9 @@ What changed is kept in one of these forms:
 | one box | the smallest box around all changes | two small changes in opposite corners make it the whole screen |
 | list | a fixed number of boxes, joined when it is full or when joining saves work | time to join. Boxes that overlap are drawn twice |
 | grid | one bit for each tile of the screen | a change of one pixel costs a tile |
+| lines | the grid with tiles as wide as the screen and one pixel high | a high and narrow box costs whole lines |
+
+Limits to start from for the list: 20 boxes in one of the systems read, 32 in another. Both turn a full list into one box at once. Here a full list joins the two boxes that cost the least, and both are compared.
 
 ## Pictures
 
@@ -30,10 +34,14 @@ What changed is kept in one of these forms:
 | moving box | a box, its old and its new place |
 | two corners | something small in two opposite corners |
 | many | 1 to some thousand small boxes at random places. Looks for the point where drawing everything is cheaper |
-| text up | a screen full of text moves up by one line |
+| text up | a screen full of text moves up, by one line and by five between two frames |
 | everything | every pixel |
 
 A box that lets the picture behind it through is part of some of them. Drawn a second time over itself it gets darker, so whoever draws only a part has to start from the background there.
+
+Text up is done in four ways: everything drawn again, the picture moved up in ordinary memory, the pixels moved on the screen itself, and by characters. The last one keeps which character each cell shows and draws only the cells where it is another one. It is what most of the text consoles read do ([existing-systems.md](existing-systems.md)). What it saves depends on the text, so there are two: every cell filled at random, and lines of different length with blanks between words.
+
+Not tried: boxes cut into pieces so that none overlap, one form for drawing and another for copying, changes found by the CPU through written pages.
 
 ## Checks
 
