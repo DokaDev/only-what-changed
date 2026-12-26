@@ -3,7 +3,7 @@
 
 # Everything except the boot.
 check: test
-	for run in picture pictures memory-types row-lengths page-fault; do ./dev tools/build.sh $$run || exit 1; done
+	for run in picture pictures memory-types row-lengths page-fault measure-write-back count; do ./dev tools/build.sh $$run || exit 1; done
 
 # The drawing code as an ordinary program, and built for a machine without an operating system. Copying and
 # filling memory as an ordinary program.
