@@ -3,7 +3,7 @@
 Research notes: putting a picture on the screen without a graphics driver, all of it or only what changed, x86_64.
 The kernel writes the pixels itself, into the framebuffer the firmware set up.
 
-2026-12-26: started. The drawing code runs as an ordinary program, not yet in the kernel. Only the memory types of the screen are measured.
+2026-12-26: started. All ways draw the right picture, as an ordinary program and in the kernel. The memory types of the screen are measured, the ways not yet.
 
 ## Questions
 
@@ -38,6 +38,6 @@ Sources: [existing-systems.md](docs/existing-systems.md), [screen-memory.md](doc
 
 ## To repeat
 
-Needs podman and make, and the submodule: `git submodule update --init`. `make check` runs the tests, `make boot` starts the kernel in QEMU and compares the screen from outside, `tools/boot.sh tcg` does it without KVM. `tools/boot.sh kvm 256 memory-types` measures the memory types.
+Needs podman and make, and the submodule: `git submodule update --init`. `make check` runs the tests, `make boot` starts the kernel in QEMU and compares the screen from outside, `tools/boot.sh tcg` does it without KVM. `tools/boot.sh kvm 256 memory-types` measures the memory types, `row-lengths` in its place single writes against `rep`.
 
 GPL-2.0-or-later.
