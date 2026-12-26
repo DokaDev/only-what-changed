@@ -27,9 +27,10 @@ What is to be tried and how: [plan.md](docs/plan.md).
 
 ## From reading
 
-- Of 13 systems read, nearly all draw in ordinary memory and copy. What changed is kept as one box, as a list or region of boxes, or per character cell.
+- 13 sources were read. The window systems draw in ordinary memory and copy. The small text consoles draw straight to the screen.
+- What changed is kept as one box, as a list or region of boxes, as marked lines, or per character cell. Some small consoles keep nothing.
 - No system compares whole pictures. The one that compares pixels does it in tiles of 16x16, only where something was marked.
-- Text consoles do not move pixels when text moves up. Four of them draw only the characters that are not the same as before at that place. Two kernel consoles move the pixels on the screen, and with that read from it.
+- Text that moves up: four text consoles draw only the characters that are not the same as before at that place. Two kernel consoles move the pixels on the screen, one of them only as an option, and with that read from it.
 
 Sources: [existing-systems.md](docs/existing-systems.md).
 
