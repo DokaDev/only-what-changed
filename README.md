@@ -3,7 +3,7 @@
 Research notes: putting a picture on the screen without a graphics driver, all of it or only what changed, x86_64.
 The kernel writes the pixels itself, into the framebuffer the firmware set up.
 
-2026-12-26: started. All ways draw the right picture, as an ordinary program and in the kernel. The memory types of the screen are measured, the ways not yet.
+2026-12-26: finished, as far as it goes in a virtual machine. All ways draw the right picture, as an ordinary program and in the kernel, and their times are measured.
 
 ## Questions
 
@@ -36,8 +36,41 @@ What is to be tried and how: [plan.md](docs/plan.md).
 
 Sources: [existing-systems.md](docs/existing-systems.md), [screen-memory.md](docs/screen-memory.md).
 
+## From trying
+
+- Drawing in ordinary memory and copying what changed is the way to start with. It is the fastest or close to it for nearly every picture, however the memory of the screen is cached, and nothing is seen half drawn.
+- Drawing only what changed stops being worth it when a third to two fifths of the screen is written. With small boxes at random places that is between 200 and 300 boxes, where only 9 to 14 % of the pixels really change. On an uncached screen it is still worth it with 1000 boxes.
+- For up to ten small changes a short list of boxes is best, for one or two hundred a grid of 16x16. One box around everything is enough as long as only one thing changes.
+- Comparing with the last picture only helps on an uncached screen.
+- Drawing on the screen itself is as fast until something is mixed with the pixels below. Then the screen has to be read, and reading all of it takes about 60 ms if it is not cached like ordinary memory. When everything is drawn again, more than a quarter of the screen shows wrong pixels for a moment.
+- Text that moves up: move the picture in ordinary memory, draw the new line, copy everything. On an uncached screen write only the characters or pixels that differ.
+- Writing short rows with `rep` takes four to five times as long as with plain writes when writes are collected.
+- Checks: 11640 frames compared pixel by pixel in the kernel, and the tests as an ordinary program. 185 of 198 mistakes put in on purpose were noticed. The other 13 with their reasons: [mistakes.md](docs/mistakes.md).
+
+## Measurements
+
+1280x800, in µs. Screen: write-combining, the type a kernel would choose on a PC. In a virtual machine, on one AMD CPU.
+
+| Picture | All, on the screen | All, in memory, copied | What changed, in memory, copied |
+|---|---|---|---|
+| one letter | 15763 | 2140 | 0.7 |
+| moving box | 20122 | 1957 | 78 |
+| 100 small boxes | 19400 | 2557 | 882 |
+| 300 small boxes | 24001 | 2029 | 2045 |
+| everything | 15670 | 1910 | 1877 |
+
+All of them, with the forms, the other memory types and the counts: [measurements.md](docs/measurements.md).
+
+## Open
+
+- Times on a real PC. The memory of a real screen sits behind a bus, and here it is ordinary memory with another type.
+- Whether the order of steps when a memory type is changed is right. This virtual machine does not show a mistake there.
+- Copying boxes that are high and narrow against wide ones with as many pixels.
+- What is seen while a copy is under way: the upper part new, the lower one old.
+- Larger screens. All times are for 1280x800.
+
 ## To repeat
 
-Needs podman and make, and the submodule: `git submodule update --init`. `make check` runs the tests, `make boot` starts the kernel in QEMU and compares the screen from outside, `tools/boot.sh tcg` does it without KVM. `tools/boot.sh kvm 256 memory-types` measures the memory types, `row-lengths` in its place single writes against `rep`.
+Needs podman and make, and the submodule: `git submodule update --init`. `make check` runs the tests, `make boot` starts the kernel in QEMU and compares the screen from outside, `tools/boot.sh tcg` does it without KVM. The measuring boots are listed in [measurements.md](docs/measurements.md).
 
 GPL-2.0-or-later.
