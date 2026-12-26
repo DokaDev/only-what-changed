@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Build the kernel, start it in QEMU with the loader of first-light, print the serial output and
 # compare the screen with what the kernel says it drew:
-#   tools/boot.sh [kvm|tcg] [MiB] [picture]
+#   tools/boot.sh [kvm|tcg] [MiB] [picture|memory-types]
 # Runs on the host. Exit status 0 only if the kernel reported success and the screen is right.
 # Leaves serial.log and screen.png in build/.
 set -eu
 accel=${1:-kvm} memory=${2:-256} run=${3:-picture}
 case $accel in
     kvm | tcg) ;;
-    *) echo "usage: tools/boot.sh [kvm|tcg] [MiB] [picture]" >&2; exit 2 ;;
+    *) echo "usage: tools/boot.sh [kvm|tcg] [MiB] [picture|memory-types]" >&2; exit 2 ;;
 esac
 root=$(cd "$(dirname "$0")/.." && pwd)
 if [ ! -e "$root/first-light/dev" ]; then

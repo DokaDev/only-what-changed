@@ -26,11 +26,12 @@ init_memory :: proc(info: ^Boot_Info) {
 	say("kernel: free memory ", Hex(unused.next), " to ", Hex(unused.end), "\n")
 }
 
-// Never given back. Whole large pages, so that a block can get a memory type of its own.
-take_memory :: proc(size: int) -> Phys {
+// Never given back. Whole large pages, so that a block can get a memory type of its own: the result
+// may be longer than asked for.
+take_pixels :: proc(count: int) -> []u32 {
+	size := Phys(count * 4 + LARGE_PAGE - 1) &~ (LARGE_PAGE - 1)
 	block := (unused.next + LARGE_PAGE - 1) &~ (LARGE_PAGE - 1)
-	end := block + Phys((size + LARGE_PAGE - 1) &~ (LARGE_PAGE - 1))
-	if end > unused.end {fail("no ", size, " bytes of free memory")}
-	unused.next = end
-	return block
+	if block + size > unused.end {fail("no free memory for ", count, " pixels")}
+	unused.next = block + size
+	return mapped(block, u32)[:size / 4]
 }

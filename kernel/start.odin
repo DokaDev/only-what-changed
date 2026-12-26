@@ -17,8 +17,10 @@ start :: proc "sysv" (info: ^Boot_Info) -> ! {
 	init_memory(info)
 	screen := find_screen(info)
 
-	when RUN != "picture" {
-		#panic("RUN is none of: picture")
+	when RUN == "memory-types" {
+		measure_memory_types(&screen)
+	} else when RUN != "picture" {
+		#panic("RUN is none of: picture, memory-types")
 	}
 	show_picture(&screen)
 	finish(true)

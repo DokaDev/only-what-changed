@@ -36,7 +36,7 @@ row :: proc(s: ^Screen, y: int) -> []u32 {
 // Draws in ordinary memory, copies, reads back, and leaves the comparison from outside to tools/check_screen.py.
 show_picture :: proc(screen: ^Screen) {
 	picture := screen^
-	picture.pixels = mapped(take_memory(len(screen.pixels) * 4), u32)[:len(screen.pixels)]
+	picture.pixels = take_pixels(len(screen.pixels))
 	for y in 0 ..< picture.height {
 		// No two pixels have the same colour up to 4096x4096, so none can stand in for another.
 		for &pixel, x in row(&picture, y) {
