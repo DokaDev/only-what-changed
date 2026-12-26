@@ -102,9 +102,11 @@ slow_mix :: proc(under, over: Colour, amount: u8) -> (c: Colour) {
 	return
 }
 
+Slow_Font :: [256][16][8]bool
+
 // The font file read a second time, in another way than draw does it.
-slow_font :: proc() -> ^[256][16]string {
-	font := new([256][16]string)
+slow_font :: proc() -> ^Slow_Font {
+	font := new(Slow_Font)
 	context.allocator = context.temp_allocator
 	file := #load("../first-light/assets/font/spleen-8x16.bdf", string)
 	for part in strings.split(file, "STARTCHAR ") {
@@ -112,15 +114,12 @@ slow_font :: proc() -> ^[256][16]string {
 		if len(lines) < 7 + 16 || !strings.has_prefix(lines[1], "ENCODING ") {continue}
 		code, _ := strconv.parse_int(lines[1][9:], 10)
 		if code > 255 {continue}
-		for &row, i in font[code] {row = lines[6 + i]}
+		for &row, y in font[code] {
+			for &set, x in row {
+				digit, _ := strconv.parse_int(lines[6 + y][x / 4:][:1], 16)
+				set = digit / (8 >> uint(x % 4)) % 2 == 1
+			}
+		}
 	}
 	return font
-}
-
-// Is pixel p of the character set?
-stroke :: proc(font: ^[256][16]string, letter: u8, p: Point) -> bool {
-	row := font[letter][p.y]
-	if row == "" {return false}
-	digit, _ := strconv.parse_int(row[p.x / 4:][:1], 16)
-	return digit / (8 >> uint(p.x % 4)) % 2 == 1
 }

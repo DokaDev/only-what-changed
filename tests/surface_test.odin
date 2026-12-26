@@ -33,7 +33,7 @@ font_is_complete :: proc(t: ^testing.T) {
 	for glyph, code in font {
 		for bits, y in glyph {
 			for x in 0 ..< 8 {
-				testing.expectf(t, (bits >> uint(7 - x)) & 1 == 1 == stroke(again, u8(code), {x, y}), "character %d pixel %d,%d", code, x, y)
+				testing.expectf(t, (bits >> uint(7 - x)) & 1 == 1 == again[code][y][x], "character %d pixel %d,%d", code, x, y)
 			}
 		}
 	}
@@ -125,7 +125,7 @@ drawing_one_by_one :: proc(t: ^testing.T) {
 							// wider numbers, nothing overflows in them
 							px, py := i128(x) - i128(at.x) - i128(i) * 8, i128(y) - i128(at.y)
 							if px < 0 || px > 7 || py < 0 || py > 15 || !inside(clip, p) {continue}
-							if stroke(letters_font, letter, {int(px), int(py)}) {want, written = value_of(order, paint), true}
+							if letters_font[letter][int(py)][int(px)] {want, written = value_of(order, paint), true}
 						}
 					case 3:
 						written = inside(box, p)
