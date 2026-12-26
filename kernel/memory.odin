@@ -19,6 +19,9 @@ init_memory :: proc(info: ^Boot_Info) {
 	direct_map = info.hhdm_offset
 	for i in 0 ..< info.memmap_count {
 		region := mapped(info.memmap_addr + Phys(i * info.memmap_stride), Region)[0]
+		if region.base % PAGE != 0 || region.length % PAGE != 0 {
+			fail("memory map: entry ", int(i), " is ", Hex(region.base), ", ", Hex(region.length), " bytes")
+		}
 		if region.kind == USABLE && region.length > u64(unused.end - unused.next) {
 			unused = {region.base, region.base + Phys(region.length)}
 		}
