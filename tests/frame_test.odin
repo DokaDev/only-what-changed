@@ -3,6 +3,7 @@ package tests
 
 import "../draw"
 import "core:log"
+import "core:slice"
 import "core:testing"
 
 // One screen with everything around it, and the slow drawing to compare with.
@@ -40,11 +41,18 @@ check_frame :: proc(run: ^Run, change: draw.Change, name: string, number, frame:
 	new := slow_frame(run.scene, run.letters, run.canvas.order)
 	defer run.old = new
 	p, wrong := first_wrong(&run.canvas, new)
+	// The tracker holds the changes of this frame, no more.
+	marks := true
+	if run.way == .Screen_Changed || run.way == .Memory_Changed || run.way == .Memory_Moved {
+		fresh := make_tracker(run.t, run.scene.size, run.form)
+		for b in (change.rest if run.way == .Memory_Moved && change.up > 0 else change.boxes) {draw.mark(&fresh, b)}
+		marks = slice.equal(boxes_of(&fresh), boxes_of(&run.tracker))
+	}
 	outside := max(damaged(&run.canvas), damaged(&run.back), damaged(&run.shown))
 	counted := !draw.COUNT || right_counts(run, change, new)
-	if !wrong && outside == -1 && counted {return true}
-	return testing.expectf(run.t, false, "%s %d frame %d: %v %v %v size %v pitch %d order %v: pixel %v wrong %v, memory %d damaged, counts right %v",
-		name, number, frame, run.scene.picture, run.way, run.form, run.canvas.size, run.canvas.pitch, run.canvas.order, p, wrong, outside, counted)
+	if !wrong && outside == -1 && counted && marks {return true}
+	return testing.expectf(run.t, false, "%s %d frame %d: %v %v %v size %v pitch %d order %v: pixel %v wrong %v, memory %d damaged, counts right %v, marks right %v",
+		name, number, frame, run.scene.picture, run.way, run.form, run.canvas.size, run.canvas.pitch, run.canvas.order, p, wrong, outside, counted, marks)
 }
 
 right_counts :: proc(run: ^Run, change: draw.Change, new: []u32) -> bool {

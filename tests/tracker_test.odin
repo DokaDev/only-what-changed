@@ -154,13 +154,14 @@ joining :: proc(t: ^testing.T) {
 	for b in far {draw.mark(&list, b)}
 	testing.expect_value(t, len(boxes_of(&list)), 3)
 
-	// 26 pixels away: 10 x 26 more than the two together, too many. 25 are few enough.
-	list = make_tracker(t, {1000, 1000}, {false, 3})
-	draw.mark(&list, far[0])
-	draw.mark(&list, {{36, 0}, {46, 10}})
-	testing.expect_value(t, len(boxes_of(&list)), 2)
-	draw.mark(&list, {{0, 35}, {10, 45}})
-	testing.expect_value(t, len(boxes_of(&list)), 2)
+	// So far away that the box around both has exactly JOIN pixels more than the two: joined. One further: not.
+	GAP :: draw.JOIN / 16
+	for more in 0 ..= 1 {
+		list = make_tracker(t, {1000, 1000}, {false, 3})
+		draw.mark(&list, {{0, 0}, {10, 16}})
+		draw.mark(&list, {{10 + GAP + more, 0}, {20 + GAP + more, 16}})
+		testing.expect_value(t, len(boxes_of(&list)), 1 + more)
+	}
 
 	// Full: the new box goes to the nearest one.
 	list = make_tracker(t, {1000, 1000}, {false, 3})

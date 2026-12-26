@@ -151,7 +151,7 @@ next_run :: proc "contextless" (g: ^Grid, at: ^int) -> (box: Box, ok: bool) {
 find :: proc "contextless" (row: []u64, from, end: int, flip: u64) -> int {
 	for at := from; at < end; at = (at / 64 + 1) * 64 {
 		bits := (row[at / 64] ~ flip) >> uint(at % 64)
-		if bits != 0 {return min(at + int(intrinsics.count_trailing_zeros(bits)), end)}
+		if bits != 0 {return at + int(intrinsics.count_trailing_zeros(bits))} // past `end` nothing is marked
 	}
 	return end
 }

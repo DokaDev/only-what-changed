@@ -72,10 +72,19 @@ steps_of_scenes :: proc(t: ^testing.T) {
 		picture := draw.Picture(number % len(draw.Picture))
 		ok := draw.start(s, picture, size, count, seed, font) && draw.start(again, picture, size, count, seed, font)
 		old := slow_frame(s, letters, order)
+		if size.x * size.y > 1000 {
+			ok &&= draw.start(again, picture, size, count, seed + 1, font)
+			ok &&= !slice.equal(old, slow_frame(again, letters, order))
+			ok &&= draw.start(again, picture, size, count, seed, font)
+		}
 		really := 0
 		for number_of_frame in 1 ..= 12 {
+			last_line := slice.clone(s.letters[(s.rows - 1) * s.columns:][:s.columns])
 			change := draw.step(s)
 			_ = draw.step(again)
+			if picture == .Text_Up && s.columns > 4 {
+				ok &&= !slice.equal(last_line, s.letters[(s.rows - 1) * s.columns:][:s.columns])
+			}
 			frame := slow_frame(s, letters, order)
 			ok &&= slice.equal(frame, slow_frame(again, letters, order))
 
@@ -116,5 +125,27 @@ steps_of_scenes :: proc(t: ^testing.T) {
 		}
 		// One letter may follow itself and a box may be outside, but not in all frames.
 		testing.expectf(t, really > 0 || size.x * size.y < 200, "case %d %v size %v count %d seed %d: nothing changed", number, picture, size, count, seed)
+	}
+}
+
+// The moving box goes on for ever and never leaves the screen for good.
+@(test)
+moving_box_turns_round :: proc(t: ^testing.T) {
+	s, font := new(draw.Scene), new(draw.Font)
+	defer {free(s); free(font)}
+	for size, number in SIZES {
+		if !testing.expect(t, draw.start(s, .Moving_Box, size, 0, SEED + u64(number), font)) {return}
+		for frame in 1 ..= 2000 {
+			before := s.layers[1].box
+			draw.step(s)
+			box := s.layers[1].box
+			ok := box.from != before.from && box.to - box.from == before.to - before.from
+			// One step past the edge with half of the box, 16 at most.
+			for i in 0 ..< 2 {
+				middle := (box.from[i] + box.to[i]) / 2
+				ok &&= middle >= -17 && middle <= size[i] + 17
+			}
+			if !testing.expectf(t, ok, "size %v frame %d: from %v to %v", size, frame, before, box) {return}
+		}
 	}
 }
