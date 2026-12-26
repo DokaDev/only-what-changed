@@ -31,8 +31,10 @@ What is to be tried and how: [plan.md](docs/plan.md).
 - What changed is kept as one box, as a list or region of boxes, as marked lines, or per character cell. Some small consoles keep nothing.
 - No system compares whole pictures. The one that compares pixels does it in tiles of 16x16, only where something was marked.
 - Text that moves up: four text consoles draw only the characters that are not the same as before at that place. Two kernel consoles move the pixels on the screen, one of them only as an option, and with that read from it.
+- The firmware of a PC most likely leaves the memory of the screen uncached: every write goes out by itself. A kernel can have writes collected instead (write-combining) by changing its page table entries. Reading is slow in both cases.
+- In a virtual machine the memory of the screen is ordinary memory. On AMD the type a kernel asks for in its page tables counts there too.
 
-Sources: [existing-systems.md](docs/existing-systems.md).
+Sources: [existing-systems.md](docs/existing-systems.md), [screen-memory.md](docs/screen-memory.md).
 
 ## To repeat
 
