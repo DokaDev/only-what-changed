@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+package kernel
+
+import "base:runtime"
+
+// What to do before the picture is shown, chosen by tools/boot.sh.
+RUN :: #config(RUN, "picture")
+
+// Entered by the loader of first-light. State of the machine: first-light/docs/boot-info.md, section 5.
+@(export, link_name = "_start")
+start :: proc "sysv" (info: ^Boot_Info) -> ! {
+	context = kernel_context()
+	init_serial()
+	check_boot_info(info)
+	init_segments()
+	init_exceptions()
+	init_memory(info)
+	screen := find_screen(info)
+
+	when RUN != "picture" {
+		#panic("RUN is none of: picture")
+	}
+	show_picture(&screen)
+	finish(true)
+}
+
+// No allocator, no logger: all that is set is where failed checks end.
+kernel_context :: proc "contextless" () -> runtime.Context {
+	return {assertion_failure_proc = failed_check}
+}
+
+// Bounds checks, assertions and panics. A contextless procedure does not get here, its failed bounds
+// checks end in an invalid opcode. So whatever uses an index has a context.
+failed_check :: proc(prefix, message: string, at: runtime.Source_Code_Location) -> ! {
+	fail(prefix, ": ", message, " at ", at.file_path, ":", int(at.line))
+}
+
+fail :: proc(parts: ..Part) -> ! {
+	@(static) failing: bool
+	if !failing { // else saying it is what failed
+		failing = true
+		say("KERNEL_ERROR ")
+		say(..parts)
+		say("\n")
+	}
+	finish(false)
+}
+
+// Ends QEMU through isa-debug-exit: its exit status is twice the value plus one.
+finish :: proc(success: bool) -> ! {
+	stop :: asm() -> ! [#volatile] {
+	.again:
+		hlt
+		jmp .again
+	}
+	out8(0xf4, 0x10 if success else 0x11)
+	stop()
+}
