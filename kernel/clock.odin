@@ -2,6 +2,7 @@
 package kernel
 
 ticks_a_ms: u64
+started: u64
 
 // Everything before is done when the time is taken and nothing after has begun. mfence also waits for
 // writes the CPU still collects.
@@ -36,7 +37,13 @@ init_clock :: proc() {
 	}
 	sort(runs[:])
 	ticks_a_ms = runs[2] * HERTZ / COUNT / 1000
-	say("kernel: ", int(ticks_a_ms), " ticks a ms, 5 runs differ by ", int(runs[4] - runs[0]), " in ", int(runs[2]), "\n")
+	say("CLOCK_START ", int(ticks_a_ms), " ticks a ms, 5 runs differ by ", int(runs[4] - runs[0]), " in ", int(runs[2]), "\n")
+	started = ticks()
+}
+
+// tools/check_boot.py compares this with the time outside. Nothing to say in a run without the clock.
+end_clock :: proc() {
+	if started != 0 {say("CLOCK_END ", nanoseconds(ticks() - started), " ns\n")}
 }
 
 sort :: proc(list: []u64) {

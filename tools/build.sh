@@ -1,10 +1,11 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Build build/kernel.elf: tools/build.sh [run], see tools/boot.sh
+# Build build/kernel.elf: tools/build.sh [run] [option for the compiler ...], see tools/boot.sh
 # Runs inside the toolchain container.
 set -eu
 cd "$(dirname "$0")/.."
 run=${1:-picture}
+[ $# -eq 0 ] || shift
 count=false
 [ "$run" != count ] || count=true # takes time, so no other run has it
 objects=build/kernel
@@ -17,7 +18,7 @@ odin build kernel -target:freestanding_amd64_sysv -build-mode:obj -no-entry-poin
     -o:speed -use-separate-modules -disable-red-zone -target-features:-sse,-sse2,-mmx,-x87 \
     -no-rtti -no-thread-local -disable-non-constant-globals -default-to-panic-allocator \
     -vet -vet-cast -vet-uninitialized -vet-nil-deref -warnings-as-errors \
-    -define:RUN="$run" -define:DRAW_COUNT="$count" -out:"$objects/kernel.o"
+    -define:RUN="$run" -define:DRAW_COUNT="$count" "$@" -out:"$objects/kernel.o"
 ld -static -nostdlib --gc-sections --fatal-warnings -z noexecstack -z max-page-size=4096 \
     -T kernel/link.ld -o build/kernel.elf "$objects"/*.o
 

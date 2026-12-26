@@ -29,16 +29,18 @@ PICTURES := [?]Picture {
 	{"two-corners", .Two_Corners, 0, 1, false},
 	{"many-1", .Many, 1, 1, false},
 	{"many-10", .Many, 10, 1, false},
-	{"many-100", .Many, 100, 1, false},
+	MANY_100,
 	{"many-1000", .Many, 1000, 1, false},
 	{"many-4000", .Many, 4000, 1, false},
-	{"text-up-1", .Text_Up, 0, 1, false},
+	TEXT_UP,
 	{"text-up-5", .Text_Up, 0, 5, false},
 	{"words-up-1", .Text_Up, 0, 1, true},
 	{"words-up-5", .Text_Up, 0, 5, true},
 	{"everything", .Everything, 0, 1, false},
 }
 #assert(len(draw.Picture) == 6)
+MANY_100 :: Picture{"many-100", .Many, 100, 1, false}
+TEXT_UP :: Picture{"text-up-1", .Text_Up, 0, 1, false}
 
 // Without a tile it is a list.
 Form :: struct {
@@ -52,10 +54,12 @@ FORMS := [?]Form {
 	{"list-20", 20, .Join_Two, 0},
 	{"list-20-or-one", 20, .One_Box, 0},
 	{"list-64", 64, .Join_Two, 0},
-	{"grid-16", 0, .Join_Two, 16},
+	GRID_16,
 	{"grid-64", 0, .Join_Two, 64},
 	{"lines", 0, .Join_Two, {draw.MAX_SIZE.x, 1}},
 }
+
+GRID_16 :: Form{"grid-16", 0, .Join_Two, 16}
 
 SEED :: 1
 
@@ -151,13 +155,29 @@ check_combination :: proc(p: Picture, way: draw.Way, form: Form) {
 	}
 }
 
+// Lines that are longer than their pixels: a surface that is a part of the screen. Around it nothing may change.
+check_part_of_screen :: proc(screen: ^draw.Surface) {
+	AT :: draw.Point{24, 40}
+	AROUND :: 0x00123456
+	part := screen^
+	part.pixels = screen.pixels[AT.y * screen.pitch + AT.x:]
+	part.size = {517, 331} // no multiple of a letter or a tile
+	for &pixel in screen.pixels {pixel = AROUND}
+	init_frames(part)
+	for _, way in WAY_NAMES {check_combination(TEXT_UP, way, GRID_16)}
+	for pixel, i in screen.pixels {
+		at := draw.Point{i % screen.pitch, i / screen.pitch} - AT
+		inside := at.x >= 0 && at.x < part.size.x && at.y >= 0 && at.y < part.size.y
+		if !inside && pixel != AROUND {fail("frames: pixel ", at.x, ",", at.y, " outside of a part of the screen is ", Hex(pixel))}
+	}
+}
+
 // Leaves a picture on the screen and the comparison from outside to tools/check_boot.py.
 show_picture :: proc() {
-	p, form := Picture{"many-100", .Many, 100, 1, false}, Form{"grid-16", 0, .Join_Two, 16}
-	start_frames(p, form)
+	start_frames(MANY_100, GRID_16)
 	for number in 1 ..= 20 {
 		show_frame(.Memory_Changed, draw.step(&scene))
-		check_frame(p, .Memory_Changed, form, number)
+		check_frame(MANY_100, .Memory_Changed, GRID_16, number)
 	}
 	say("SCREEN_READY ", plain.size.x, " ", plain.size.y, " ", Hex(checksum(&plain)), "\n")
 	wait_for('Q')
