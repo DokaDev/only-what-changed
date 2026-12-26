@@ -37,7 +37,7 @@ init_clock :: proc() {
 	}
 	sort(runs[:])
 	ticks_a_ms = runs[2] * HERTZ / COUNT / 1000
-	say("CLOCK_START ", int(ticks_a_ms), " ticks a ms, 5 runs differ by ", int(runs[4] - runs[0]), " in ", int(runs[2]), "\n")
+	say("CLOCK_START ", int(ticks_a_ms / 1000), " ticks a us, ", int(ticks_a_ms), " a ms, 5 runs differ by ", int(runs[4] - runs[0]), " in ", int(runs[2]), "\n")
 	started = ticks()
 }
 

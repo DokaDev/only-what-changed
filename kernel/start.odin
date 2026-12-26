@@ -20,10 +20,7 @@ start :: proc "sysv" (info: ^Boot_Info) -> ! {
 	init_frames(screen)
 
 	when RUN == "pictures" {
-		check_part_of_screen(&screen)
-		init_frames(screen)
-		each_combination(check_combination)
-		say("kernel: ", frames_checked, " frames are right\n")
+		check_pictures(&screen)
 	} else when RUN == "memory-types" {
 		measure_memory_types(&screen)
 	} else when RUN == "row-lengths" {

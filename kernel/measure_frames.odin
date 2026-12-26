@@ -39,6 +39,9 @@ same_as_another :: proc(p: Picture, way: draw.Way) -> bool {
 // page that QEMU has marked as not written costs extra, once (docs/screen-memory.md).
 time_frames :: proc(p: Picture, way: draw.Way, form: Form) {
 	if same_as_another(p, way) {return}
+	when RUN == "measure-uncached" {
+		if p.count > 1000 {return} // else the boot takes longer than 3 minutes
+	}
 	start_frames(p, form)
 	for &t in times[:measured.frames] {
 		change := draw.step(&scene)

@@ -30,6 +30,9 @@ PICTURES := [?]Picture {
 	{"many-1", .Many, 1, 1, false},
 	{"many-10", .Many, 10, 1, false},
 	MANY_100,
+	{"many-200", .Many, 200, 1, false},
+	{"many-300", .Many, 300, 1, false},
+	{"many-500", .Many, 500, 1, false},
 	{"many-1000", .Many, 1000, 1, false},
 	{"many-4000", .Many, 4000, 1, false},
 	TEXT_UP,
@@ -144,11 +147,27 @@ form_name :: proc(way: draw.Way, form: Form) -> string {return "none" if way in 
 
 frames_checked: int
 
+check_pictures :: proc(screen: ^draw.Surface) {
+	check_part_of_screen(screen)
+	init_frames(screen^)
+	each_combination(check_combination)
+
+	// So that a run which leaves something out does not pass: pictures up to many-100, ways with one form and
+	// with all, and each way on the part of the screen.
+	PICTURES_CHECKED :: 11
+	ways, one_form := len(draw.Way), card(draw.DRAW_ALL)
+	combinations := PICTURES_CHECKED * (one_form + (ways - one_form) * len(FORMS)) + ways
+	say("kernel: ", frames_checked, " frames are right\n")
+	if frames_checked != combinations * FRAMES_CHECKED {fail("frames: ", combinations * FRAMES_CHECKED, " should have been checked")}
+}
+
+FRAMES_CHECKED :: 20 // of each combination
+
 check_combination :: proc(p: Picture, way: draw.Way, form: Form) {
 	if p.count > 100 {return} // would take many minutes without KVM
 	start_frames(p, form)
 	check_frame(p, way, form, 0)
-	for number in 1 ..= 20 {
+	for number in 1 ..= FRAMES_CHECKED {
 		show_frame(way, draw.step(&scene))
 		check_frame(p, way, form, number)
 		frames_checked += 1
@@ -175,7 +194,7 @@ check_part_of_screen :: proc(screen: ^draw.Surface) {
 // Leaves a picture on the screen and the comparison from outside to tools/check_boot.py.
 show_picture :: proc() {
 	start_frames(MANY_100, GRID_16)
-	for number in 1 ..= 20 {
+	for number in 1 ..= FRAMES_CHECKED {
 		show_frame(.Memory_Changed, draw.step(&scene))
 		check_frame(MANY_100, .Memory_Changed, GRID_16, number)
 	}
