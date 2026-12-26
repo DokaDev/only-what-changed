@@ -21,7 +21,7 @@ What the CPU does with memory of the types WB, WC, WT and UC, as far as it matte
 | EDK2 | [`09876a7`](https://github.com/tianocore/edk2/tree/09876a7a36445b4ee292264c069fb64ec8590a70) | 2026-12-26 | `OvmfPkg`, `MdeModulePkg`, `UefiCpuPkg` |
 | Limine | [`6fc3a95`](https://github.com/limine-bootloader/limine/tree/6fc3a9586270de622bf92391b031f7767ee9cd84) | 2026-12-16 | `common/lib/fb.c`, `common/mm` |
 
-`§` is a section number. Sentences starting with "Conclusion:" are not in a manual or in source.
+`§` is a section number. Sentences starting with "Conclusion:" are not in a manual or in source, sentences starting with "Measured:" come from [measurements.md](measurements.md).
 
 ## Summary
 
@@ -127,7 +127,7 @@ Conclusion: the loader maps with entry 0, WB, so the framebuffer gets exactly th
 - Short strings on Zen 2 to Zen 5: about one clock cycle per element or less (Fog, pp. 105, 117, 129, 146). These are lowest values; the type of memory is not named.
 - The cost of short strings into WC memory: not found, neither in the AMD volumes and guides nor in Fog. Zen 5 §2.13.6 says that all stores before a string instruction become visible before its first one, and all of its own before any later store. The Zen 3 guide says nothing on it.
 
-Conclusion: with WC, becoming visible means leaving the buffer. A string instruction for each short row could then wait every time until the row before has gone out to memory, and plain stores do not. If that is the reason, plain stores with `sfence` after each row are as slow.
+Conclusion: with WC, becoming visible means leaving the buffer. A string instruction for each short row could then wait every time until the row before has gone out to memory, and plain stores do not. If that is the reason, plain stores with `sfence` after each row are as slow. Measured: they are, and without `sfence` they take less than a quarter of the time.
 
 Further:
 
@@ -204,14 +204,14 @@ Conclusion:
 - What the guest's firmware put into the MTRRs does not count. A framebuffer the firmware marked UC is still WB for the guest if the page table says WB.
 - Reading the PAT register back proves nothing: KVM returns what was stored. Only times, or a count, show whether it works.
 - Every exit from the guest empties the WC buffers.
-- For the flush of the caches when the type changes, `clflush` on each line works in a guest, `wbinvd` does nothing.
+- For the flush of the caches when the type changes, `clflush` on each line works in a guest, `wbinvd` does nothing. Whether a kernel does these steps right cannot be seen in such a guest: leaving them out changed nothing in the times.
 
 ### A guest inside a guest, AMD
 
 - By default the inner guest runs with the PAT of the outer one ([nested.c L778-L783](https://github.com/torvalds/linux/blob/a79543c10b2022bbe6bc557a4c2f945f3b959e9e/arch/x86/kvm/svm/nested.c#L778-L783)). The documentation calls this old behaviour that does not match the architecture ([api.rst L8837-L8849](https://github.com/torvalds/linux/blob/a79543c10b2022bbe6bc557a4c2f945f3b959e9e/Documentation/virt/kvm/api.rst?plain=1#L8837-L8849)).
 - With the quirk `KVM_X86_QUIRK_NESTED_SVM_SHARED_PAT` disabled, and nested paging used for the inner guest, its own PAT counts ([svm.h L659-L667](https://github.com/torvalds/linux/blob/a79543c10b2022bbe6bc557a4c2f945f3b959e9e/arch/x86/kvm/svm/svm.h#L659-L667)). The switch was found in v7.2 and not in v7.1. Linux 6.12 has no choice: its source notes that the two should be merged ([nested.c L532-L539](https://github.com/torvalds/linux/blob/adc218676eef25575469234709c2d87185ca223a/arch/x86/kvm/svm/nested.c#L532-L539)).
 
-Conclusion: the version of Linux that counts here is the one on the real machine, not the one in the outer guest. The bits PAT, PCD, PWT in the inner guest's page tables pick an entry of the outer guest's table. If the outer guest is Linux, PWT alone (entry 1) means WC and PWT with PCD (entry 3) means UC, whatever the inner guest wrote into its own PAT. An inner guest that puts WC into entry 1 and uses that gets WC either way. WC in entry 4, 5, 6 or 7 does not work there.
+Conclusion: the version of Linux that counts here is the one on the real machine, not the one in the outer guest. The bits PAT, PCD, PWT in the inner guest's page tables pick an entry of the outer guest's table. If the outer guest is Linux, PWT alone (entry 1) means WC and PWT with PCD (entry 3) means UC, whatever the inner guest wrote into its own PAT. An inner guest that puts WC into entry 1 and uses that gets WC either way. WC in entry 4, 5, 6 or 7 does not work there. Measured: entry 1 was WC and entry 3 UC also with a table in the inner guest that said the opposite.
 
 ### Intel
 
