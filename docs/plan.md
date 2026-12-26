@@ -13,7 +13,7 @@ The loader, the machine and the font of [first-light](https://github.com/DokaDev
 | 3 | ordinary memory | everything | everything |
 | 4 | ordinary memory | what changed | what changed |
 | 5 | ordinary memory | everything | what differs from the last frame, found by comparing |
-| 6 | ordinary memory | what changed | of that, the tiles that differ from the last frame |
+| 6 | ordinary memory | what changed | of that, what differs from the last frame |
 
 What changed is kept in one of these forms:
 
@@ -39,7 +39,7 @@ Limits to start from for the list: 20 boxes in one of the systems read, 32 in an
 
 A box that lets the picture behind it through is part of some of them. Drawn a second time over itself it gets darker, so whoever draws only a part has to start from the background there.
 
-Text up is done in four ways: everything drawn again, the picture moved up in ordinary memory, the pixels moved on the screen itself, and by characters. The last one keeps which character each cell shows and draws only the cells where it is another one. It is what most of the text consoles read do ([existing-systems.md](existing-systems.md)). What it saves depends on the text, so there are two: every cell filled at random, and lines of different length with blanks between words.
+Text up is done in four ways: everything drawn again, the picture moved up in ordinary memory, the pixels moved on the screen itself, and by characters, on the screen or in ordinary memory. The last one keeps which character each cell shows and draws only the cells where it is another one. It is what most of the text consoles read do ([existing-systems.md](existing-systems.md)). What it saves depends on the text, so there are two: every cell filled at random, and lines of different length with blanks between words.
 
 Not tried: boxes cut into pieces so that none overlap, one form for drawing and another for copying, changes found by the CPU through written pages.
 
@@ -55,6 +55,7 @@ Not tried: boxes cut into pieces so that none overlap, one form for drawing and 
 Counted, the same on every machine:
 
 - pixels drawn, pixels written to the screen, pixels that really changed
+- pixels moved in ordinary memory
 - pixels that show for a moment what is neither in the old nor in the new picture
 
 Timed, in the kernel with KVM:
