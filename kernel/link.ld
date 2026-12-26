@@ -9,6 +9,11 @@ PHDRS
     data PT_LOAD FLAGS(6);
 }
 
+/* Floating point without its instructions, which nobody has here. Conversions that are never called ask for
+   it, and they are in the same object as comparing strings. A call would end in a page fault at address 0. */
+PROVIDE(__mulsf3 = 0);
+PROVIDE(__gesf2 = 0);
+
 SECTIONS
 {
     . = 0xffffffff80000000;

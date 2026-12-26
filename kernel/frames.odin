@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+package kernel
+
+import "../draw"
+import "base:intrinsics"
+
+WAY_NAMES := [draw.Way]string {
+	.Screen_All              = "screen-all",
+	.Screen_Changed          = "screen-changed",
+	.Screen_Moved            = "screen-moved",
+	.Screen_Cells            = "screen-cells",
+	.Memory_All              = "memory-all",
+	.Memory_Changed          = "memory-changed",
+	.Memory_Moved            = "memory-moved",
+	.Memory_Cells            = "memory-cells",
+	.Memory_Compared         = "memory-compared",
+	.Memory_Changed_Compared = "memory-changed-compared",
+}
+
+Picture :: struct {
+	name:         string,
+	kind:         draw.Picture,
+	count, lines: int, // boxes of Many, new lines of Text_Up
+	words:        bool,
+}
+PICTURES := [?]Picture {
+	{"typing", .Typing, 0, 1, false},
+	{"moving-box", .Moving_Box, 0, 1, false},
+	{"two-corners", .Two_Corners, 0, 1, false},
+	{"many-100", .Many, 100, 1, false},
+	{"text-up-1", .Text_Up, 0, 1, false},
+	{"text-up-5", .Text_Up, 0, 5, false},
+	{"words-up-1", .Text_Up, 0, 1, true},
+	{"words-up-5", .Text_Up, 0, 5, true},
+	{"everything", .Everything, 0, 1, false},
+}
+#assert(len(draw.Picture) == 6)
+
+// Without a tile it is a list.
+Form :: struct {
+	name:  string,
+	limit: int,
+	full:  draw.Full,
+	tile:  draw.Point,
+}
+FORMS := [?]Form {
+	{"one-box", 1, .One_Box, 0},
+	{"list-20", 20, .Join_Two, 0},
+	{"list-20-or-one", 20, .One_Box, 0},
+	{"list-64", 64, .Join_Two, 0},
+	{"grid-16", 0, .Join_Two, 16},
+	{"grid-64", 0, .Join_Two, 64},
+	{"lines", 0, .Join_Two, {draw.MAX_SIZE.x, 1}},
+}
+
+SEED :: 1
+
+// One of each is enough, and they are too large for the stack.
+font: draw.Font
+scene: draw.Scene
+cells: [draw.MAX_CELLS]u8
+tracker: draw.Tracker
+marks: [draw.MAX_SIZE.y]u64 // enough for marks of lines, which need the most
+screens: draw.Screens
+plain: draw.Surface // ordinary memory for a frame drawn from nothing, to compare with
+
+init_frames :: proc(screen: draw.Surface) {
+	pixels := screen.size.x * screen.size.y
+	seen: []bool
+	when draw.COUNT {seen = ([^]bool)(raw_data(take_pixels((pixels + 3) / 4)))[:pixels]}
+	ok: bool
+	screens, ok = draw.make_screens(screen, take_pixels(pixels), take_pixels(pixels), cells[:], seen)
+	if !ok || !draw.load_font(&font) {fail("frames: no start")}
+	plain = {pixels = take_pixels(pixels), size = screen.size, pitch = screen.size.x, shift = screen.shift}
+}
+
+start_frames :: proc(p: Picture, form: Form) {
+	size := screens.screen.size
+	started := draw.start(&scene, p.kind, size, p.count, SEED, &font, p.lines, p.words)
+	made: bool
+	if form.tile == 0 {
+		tracker, made = draw.make_list(size, form.limit, form.full)
+	} else {
+		tracker, made = draw.make_grid(size, form.tile, marks[:])
+	}
+	if !started || !made {fail("frames: ", p.name, " with ", form.name, " does not start")}
+	draw.first_frame(&scene, &screens)
+	send_collected_writes()
+}
+
+// The scene has made a step already.
+show_frame :: proc(way: draw.Way, change: draw.Change) {
+	draw.frame(way, &scene, change, &tracker, &screens)
+	send_collected_writes()
+}
+
+// Else the last pixels written to write-combining memory may stay in the CPU for a while.
+send_collected_writes :: asm() [#volatile, #clobber memory] {sfence}
+
+check_frame :: proc(p: Picture, way: draw.Way, form: Form, number: int) {
+	draw.paint(&scene, &plain, draw.whole(&plain))
+	for y in 0 ..< plain.size.y {
+		on_screen, right := row(&screens.screen, y), row(&plain, y)
+		if equal(on_screen, right) {continue}
+		for pixel, x in right {
+			if on_screen[x] == pixel {continue}
+			fail("frames: ", p.name, " ", WAY_NAMES[way], " ", form.name, " frame ", number, " pixel ", x, ",", y,
+				" is ", Hex(on_screen[x]), " instead of ", Hex(pixel))
+		}
+	}
+}
+
+// Two pixels at a time and without a bounds check for each: comparing pixel by pixel takes as long as drawing.
+equal :: proc(a, b: []u32) -> bool {
+	assert(len(a) == len(b))
+	twos := len(a) / 2
+	p, q := ([^]u64)(raw_data(a)), ([^]u64)(raw_data(b))
+	for i in 0 ..< twos {
+		if intrinsics.unaligned_load(&p[i]) != intrinsics.unaligned_load(&q[i]) {return false}
+	}
+	return len(a) % 2 == 0 || a[len(a) - 1] == b[len(b) - 1]
+}
+
+// Every picture with every way and every form.
+check_pictures :: proc() {
+	for p in PICTURES {
+		checked := 0
+		for _, way in WAY_NAMES {
+			for form, i in FORMS {
+				if i > 0 && way in draw.DRAW_ALL {break} // no tracker, so no form
+				start_frames(p, form)
+				check_frame(p, way, form, 0)
+				for number in 1 ..= 20 {
+					show_frame(way, draw.step(&scene))
+					check_frame(p, way, form, number)
+					checked += 1
+				}
+			}
+		}
+		say("kernel: ", p.name, ": ", checked, " frames are right\n")
+	}
+}
+
+// Leaves a picture on the screen and the comparison from outside to tools/check_boot.py.
+show_picture :: proc() {
+	p, form := PICTURES[3], FORMS[4]
+	start_frames(p, form)
+	for number in 1 ..= 20 {
+		show_frame(.Memory_Changed, draw.step(&scene))
+		check_frame(p, .Memory_Changed, form, number)
+	}
+	say("SCREEN_READY ", plain.size.x, " ", plain.size.y, " ", Hex(checksum(&plain)), "\n")
+	wait_for('Q')
+}

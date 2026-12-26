@@ -4,7 +4,7 @@ package kernel
 import "base:runtime"
 @(require) import "memory_routines"
 
-// What to do before the picture is shown, chosen by tools/boot.sh.
+// What to do before a picture is shown, chosen by tools/boot.sh.
 RUN :: #config(RUN, "picture")
 
 // Entered by the loader of first-light. State of the machine: first-light/docs/boot-info.md, section 5.
@@ -17,15 +17,20 @@ start :: proc "sysv" (info: ^Boot_Info) -> ! {
 	init_exceptions()
 	init_memory(info)
 	screen := find_screen(info)
+	init_frames(screen)
 
-	when RUN == "memory-types" {
+	when RUN == "pictures" {
+		check_pictures()
+	} else when RUN == "memory-types" {
 		measure_memory_types(&screen)
+	} else when RUN == "row-lengths" {
+		measure_row_lengths(&screen)
 	} else when RUN == "page-fault" {
 		fault_without_stack()
 	} else when RUN != "picture" {
-		#panic("RUN is none of: picture, memory-types, page-fault")
+		#panic("RUN is none of: picture, pictures, memory-types, row-lengths, page-fault")
 	}
-	show_picture(&screen)
+	show_picture()
 	finish(true)
 }
 

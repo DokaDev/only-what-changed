@@ -2,7 +2,7 @@
 """Boot first-light/build/kernel.img and compare a capture of the screen with the checksum the kernel prints.
 
 Read from standard input in the container of first-light, see boot.sh:
-python3 - kvm|tcg MiB picture|memory-types|page-fault
+python3 - kvm|tcg MiB picture|pictures|memory-types|row-lengths|page-fault
 """
 import re
 import sys
@@ -39,7 +39,7 @@ accel, memory, run = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 out = ROOT / "build" / "check"
 try:
     with Machine(ROOT / "build" / "kernel.img", out, accel, memory) as machine:
-        machine.deadline += 120  # measurements take longer than a boot
+        machine.deadline += 600  # some runs take longer than a boot
         result = check_fault(machine) if run == "page-fault" else check_picture(machine)
 except Failure as failure:
     result = failure

@@ -1,66 +1,31 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 package kernel
 
-import "base:intrinsics"
+import "../draw"
 
-Screen :: struct {
-	pixels:           []u32,
-	width, height:    int,
-	pixels_a_line:    int, // the end of a line may lie outside of the picture
-	red, green, blue: uint, // lowest bit of each colour
-}
-
-find_screen :: proc(info: ^Boot_Info) -> Screen {
-	lowest_bit :: proc(mask: u32) -> uint {
-		shift := uint(intrinsics.count_trailing_zeros(mask))
-		if mask == 0 || mask >> shift != 0xff {fail("screen: colour mask ", Hex(mask))}
-		return shift
-	}
+find_screen :: proc(info: ^Boot_Info) -> draw.Surface {
 	if info.flags & FRAMEBUFFER_PRESENT == 0 {fail("screen: none")}
-	width, height, pitch := int(info.fb_width), int(info.fb_height), int(info.fb_pitch)
-	if info.fb_bpp != 32 || pitch % 4 != 0 || pitch < width * 4 || u64(pitch) * u64(height) > info.fb_size {
-		fail("screen: ", int(info.fb_bpp), " bits a pixel, ", pitch, " bytes a line, ", int(info.fb_size), " bytes")
-	}
-	say("kernel: screen ", width, "x", height, ", ", pitch, " bytes a line, at ", Hex(info.fb_addr), "\n")
-	return {
-		pixels = mapped(info.fb_addr, u32)[:pitch / 4 * height],
-		width = width, height = height, pixels_a_line = pitch / 4,
-		red = lowest_bit(info.fb_red_mask), green = lowest_bit(info.fb_green_mask), blue = lowest_bit(info.fb_blue_mask),
-	}
+	size, pitch := draw.Point{int(info.fb_width), int(info.fb_height)}, int(info.fb_pitch)
+	say("kernel: screen ", size.x, "x", size.y, ", ", int(info.fb_bpp), " bits a pixel, ", pitch, " bytes a line, ",
+		int(info.fb_size), " bytes at ", Hex(info.fb_addr), "\n")
+	fits := info.fb_bpp == 32 && pitch % 4 == 0 && u64(pitch) * u64(size.y) <= info.fb_size
+	if !fits {fail("screen: no such format")}
+	pixels := mapped(info.fb_addr, u32)[:pitch / 4 * size.y]
+	screen, ok := draw.make_surface(pixels, size, pitch / 4, {info.fb_red_mask, info.fb_green_mask, info.fb_blue_mask})
+	if !ok {fail("screen: no such format, masks ", Hex(info.fb_red_mask), " ", Hex(info.fb_green_mask), " ", Hex(info.fb_blue_mask))}
+	return screen
 }
 
-row :: proc(s: ^Screen, y: int) -> []u32 {
-	return s.pixels[y * s.pixels_a_line:][:s.width]
-}
-
-// Draws in ordinary memory, copies, reads back, and leaves the comparison from outside to tools/check_boot.py.
-show_picture :: proc(screen: ^Screen) {
-	picture := screen^
-	picture.pixels = take_pixels(len(screen.pixels))
-	for y in 0 ..< picture.height {
-		// No two pixels have the same colour up to 4096x4096, so none can stand in for another.
-		for &pixel, x in row(&picture, y) {
-			pixel = u32(x & 0xff) << picture.red | u32(y & 0xff) << picture.green | u32(x >> 8 << 4 | y >> 8) << picture.blue
-		}
-		copy(row(screen, y), row(&picture, y))
-	}
-	for y in 0 ..< picture.height {
-		for pixel, x in row(&picture, y) {
-			if row(screen, y)[x] != pixel {
-				fail("screen: pixel ", x, ",", y, " is ", Hex(row(screen, y)[x]), " instead of ", Hex(pixel))
-			}
-		}
-	}
-	say("SCREEN_READY ", picture.width, " ", picture.height, " ", Hex(checksum(&picture)), "\n")
-	wait_for('Q')
+row :: proc(s: ^draw.Surface, y: int) -> []u32 {
+	return s.pixels[y * s.pitch:][:s.size.x]
 }
 
 // CRC-32 as in zlib, over red, green and blue of every pixel: the bytes of a screen capture.
-checksum :: proc(s: ^Screen) -> u32 {
+checksum :: proc(s: ^draw.Surface) -> u32 {
 	sum := ~u32(0)
-	for y in 0 ..< s.height {
+	for y in 0 ..< s.size.y {
 		for pixel in row(s, y) {
-			for shift in ([3]uint{s.red, s.green, s.blue}) {
+			for shift in s.shift {
 				sum ~= pixel >> shift & 0xff
 				for _ in 0 ..< 8 {sum = sum >> 1 ~ (0xedb88320 if sum & 1 != 0 else 0)}
 			}

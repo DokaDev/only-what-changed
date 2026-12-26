@@ -9,8 +9,8 @@ objects=build/kernel
 rm -rf "$objects" build/kernel.elf
 mkdir -p "$objects"
 
-# One object for each file, so that --gc-sections can drop the parts of the runtime that use
-# floating point. They would need functions nobody has.
+# One object for each file, so that --gc-sections can drop most parts of the runtime that use
+# floating point. They would need functions nobody has. For the rest see kernel/link.ld.
 odin build kernel -target:freestanding_amd64_sysv -build-mode:obj -no-entry-point -reloc-mode:static \
     -o:speed -use-separate-modules -disable-red-zone -target-features:-sse,-sse2,-mmx,-x87 \
     -no-rtti -no-thread-local -disable-non-constant-globals -default-to-panic-allocator \
