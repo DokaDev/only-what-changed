@@ -2,6 +2,7 @@
 package kernel
 
 import "base:runtime"
+@(require) import "memory_routines"
 
 // What to do before the picture is shown, chosen by tools/boot.sh.
 RUN :: #config(RUN, "picture")

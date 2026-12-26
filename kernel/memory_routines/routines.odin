@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-package kernel
+package memory_routines
 
-// The compiler calls these three by name.
+// The compiler calls these three by name. A package of its own, so that they can be tested as an ordinary program.
 
 @(export)
 memcpy :: proc "c" (to, from: rawptr, count: uint) -> rawptr {
