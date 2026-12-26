@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Toolchain image. Everything is pinned: base image by digest, apt by snapshot
+# date, compiler by SHA-256. Changing this file produces a new image tag.
+FROM docker.io/library/debian@sha256:110eb7328fd5fe79e6ffe98b9049db1d444f645f6978f5b3575aefdf998d4dea
+
+ARG APT_SNAPSHOT=20261224T000000Z
+
+# apt verifies the archive signature, so plain http is enough here.
+RUN set -eu; \
+    rm -f /etc/apt/sources.list.d/*; \
+    for s in "debian trixie" "debian trixie-updates" "debian-security trixie-security"; do \
+      set -- $s; \
+      echo "deb [check-valid-until=no] http://snapshot.debian.org/archive/$1/$APT_SNAPSHOT $2 main"; \
+    done > /etc/apt/sources.list; \
+    apt-get -o Acquire::Retries=5 update; \
+    DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
+      gcc libc6-dev python3; \
+    rm -rf /var/lib/apt/lists/*
+
+# Not ADD --checksum: podman 4 does not have it.
+ADD https://github.com/odin-lang/Odin/releases/download/dev-2026-12a/odin-linux-amd64-dev-2026-12a-christmas.tar.gz /tmp/odin.tar.gz
+RUN set -eu; \
+    echo "891edd28dd430925b1d22de0d73e731eb9a74d049bf16ee50244e970b94c00c3  /tmp/odin.tar.gz" | sha256sum -c -; \
+    mkdir /opt/odin; \
+    tar -xzf /tmp/odin.tar.gz -C /opt/odin --strip-components=1 --no-same-owner; \
+    rm -rf /tmp/odin.tar.gz /opt/odin/examples; \
+    ln -s /opt/odin/odin /usr/local/bin/odin; \
+    odin version
+
+# Programs for this system are linked by gcc.
+ENV ODIN_ROOT=/opt/odin ODIN_CLANG_PATH=gcc
+
+WORKDIR /work

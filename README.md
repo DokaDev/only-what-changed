@@ -1,0 +1,28 @@
+# only-what-changed
+
+Research notes: putting a picture on the screen without a graphics driver, all of it or only what changed, x86_64.
+The kernel writes the pixels itself, into the framebuffer the firmware set up.
+
+2026-12-26: started. Questions and plan, nothing tried yet.
+
+## Questions
+
+- What does a frame cost when everything is drawn again, and what when only the changed part is? From which share of the screen on is it no longer worth it?
+- Draw straight into the memory of the screen, or into ordinary memory and copy? What can be seen half drawn in the first case?
+- How to keep track of what changed: one box around it, a list of boxes, a grid of marks, or a comparison with the last picture? What does keeping track cost, and how much is copied for nothing?
+- Does the way the CPU caches the memory of the screen change the answers?
+- Text that moves up by one line changes nearly every pixel. What is the cheapest way to do that?
+
+Not looked at: windows that cover each other, drawing by the graphics card, waiting for the screen to be refreshed, more than one CPU.
+
+## Known before the start
+
+From the notes of [first-light](https://github.com/DokaDev/first-light):
+
+- The loader hands over the address of the framebuffer, width, height, bytes per line and where each colour sits in a pixel. A line may be longer in memory than its pixels.
+- It maps the framebuffer like ordinary memory and leaves it to the firmware to have it marked as not cached. In QEMU it is ordinary memory.
+- 3840x2160 has about 8.3 million pixels. How long filling them takes on a real machine is not known.
+
+What is to be tried and how: [plan.md](docs/plan.md).
+
+GPL-2.0-or-later.
