@@ -20,15 +20,25 @@ start :: proc "sysv" (info: ^Boot_Info) -> ! {
 	init_frames(screen)
 
 	when RUN == "pictures" {
-		check_pictures()
+		each_combination(check_combination)
+		say("kernel: ", frames_checked, " frames are right\n")
 	} else when RUN == "memory-types" {
 		measure_memory_types(&screen)
 	} else when RUN == "row-lengths" {
 		measure_row_lengths(&screen)
+	} else when RUN == "measure-write-back" {
+		measure_frames("write-back", 0, 41)
+		measure_tracking()
+	} else when RUN == "measure-write-combining" {
+		measure_frames("write-combining", 1, 21)
+	} else when RUN == "measure-uncached" {
+		measure_frames("uncached", 3, 5)
+	} else when RUN == "count" {
+		count_frames(21)
 	} else when RUN == "page-fault" {
 		fault_without_stack()
 	} else when RUN != "picture" {
-		#panic("RUN is none of: picture, pictures, memory-types, row-lengths, page-fault")
+		#panic("no such RUN, see tools/boot.sh")
 	}
 	show_picture()
 	finish(true)

@@ -2,7 +2,7 @@
 """Boot first-light/build/kernel.img and compare a capture of the screen with the checksum the kernel prints.
 
 Read from standard input in the container of first-light, see boot.sh:
-python3 - kvm|tcg MiB picture|pictures|memory-types|row-lengths|page-fault
+python3 - kvm|tcg MiB run
 """
 import re
 import sys

@@ -2,7 +2,15 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Build the kernel, start it in QEMU with the loader of first-light, print the serial output and
 # compare the screen with what the kernel says it drew:
-#   tools/boot.sh [kvm|tcg] [MiB] [picture|pictures|memory-types|row-lengths|page-fault]
+#   tools/boot.sh [kvm|tcg] [MiB] [run]
+#     picture        20 frames, the last one stays on the screen. All runs but page-fault end with it
+#     pictures       every picture with every way and form, each frame compared with a full drawing
+#     page-fault     a page fault made on purpose
+#     memory-types   writing, copying and reading with each memory type
+#     row-lengths    the same by the length of a row
+#     measure-write-back, measure-write-combining, measure-uncached
+#                    time of a frame, for every picture, way and form
+#     count          pixels of the same frames: drawn, written, moved, changed
 # Runs on the host. Exit status 0 only if the kernel reported success and the screen is right, for
 # page-fault only if the kernel reported exactly that.
 # Leaves serial.log and screen.png in build/.
@@ -10,7 +18,7 @@ set -eu
 accel=${1:-kvm} memory=${2:-256} run=${3:-picture}
 case $accel in
     kvm | tcg) ;;
-    *) echo "usage: tools/boot.sh [kvm|tcg] [MiB] [picture|pictures|memory-types|row-lengths|page-fault]" >&2; exit 2 ;;
+    *) echo "usage: tools/boot.sh [kvm|tcg] [MiB] [run]" >&2; exit 2 ;;
 esac
 root=$(cd "$(dirname "$0")/.." && pwd)
 if [ ! -e "$root/first-light/dev" ]; then

@@ -27,7 +27,11 @@ PICTURES := [?]Picture {
 	{"typing", .Typing, 0, 1, false},
 	{"moving-box", .Moving_Box, 0, 1, false},
 	{"two-corners", .Two_Corners, 0, 1, false},
+	{"many-1", .Many, 1, 1, false},
+	{"many-10", .Many, 10, 1, false},
 	{"many-100", .Many, 100, 1, false},
+	{"many-1000", .Many, 1000, 1, false},
+	{"many-4000", .Many, 4000, 1, false},
 	{"text-up-1", .Text_Up, 0, 1, false},
 	{"text-up-5", .Text_Up, 0, 5, false},
 	{"words-up-1", .Text_Up, 0, 1, true},
@@ -104,7 +108,7 @@ check_frame :: proc(p: Picture, way: draw.Way, form: Form, number: int) {
 		if equal(on_screen, right) {continue}
 		for pixel, x in right {
 			if on_screen[x] == pixel {continue}
-			fail("frames: ", p.name, " ", WAY_NAMES[way], " ", form.name, " frame ", number, " pixel ", x, ",", y,
+			fail("frames: ", p.name, " ", WAY_NAMES[way], " ", form_name(way, form), " frame ", number, " pixel ", x, ",", y,
 				" is ", Hex(on_screen[x]), " instead of ", Hex(pixel))
 		}
 	}
@@ -121,29 +125,35 @@ equal :: proc(a, b: []u32) -> bool {
 	return len(a) % 2 == 0 || a[len(a) - 1] == b[len(b) - 1]
 }
 
-// Every picture with every way and every form.
-check_pictures :: proc() {
+each_combination :: proc(run: proc(p: Picture, way: draw.Way, form: Form)) {
 	for p in PICTURES {
-		checked := 0
 		for _, way in WAY_NAMES {
 			for form, i in FORMS {
 				if i > 0 && way in draw.DRAW_ALL {break} // no tracker, so no form
-				start_frames(p, form)
-				check_frame(p, way, form, 0)
-				for number in 1 ..= 20 {
-					show_frame(way, draw.step(&scene))
-					check_frame(p, way, form, number)
-					checked += 1
-				}
+				run(p, way, form)
 			}
 		}
-		say("kernel: ", p.name, ": ", checked, " frames are right\n")
+	}
+}
+
+form_name :: proc(way: draw.Way, form: Form) -> string {return "none" if way in draw.DRAW_ALL else form.name}
+
+frames_checked: int
+
+check_combination :: proc(p: Picture, way: draw.Way, form: Form) {
+	if p.count > 100 {return} // would take many minutes without KVM
+	start_frames(p, form)
+	check_frame(p, way, form, 0)
+	for number in 1 ..= 20 {
+		show_frame(way, draw.step(&scene))
+		check_frame(p, way, form, number)
+		frames_checked += 1
 	}
 }
 
 // Leaves a picture on the screen and the comparison from outside to tools/check_boot.py.
 show_picture :: proc() {
-	p, form := PICTURES[3], FORMS[4]
+	p, form := Picture{"many-100", .Many, 100, 1, false}, Form{"grid-16", 0, .Join_Two, 16}
 	start_frames(p, form)
 	for number in 1 ..= 20 {
 		show_frame(.Memory_Changed, draw.step(&scene))
