@@ -20,8 +20,10 @@ start :: proc "sysv" (info: ^Boot_Info) -> ! {
 
 	when RUN == "memory-types" {
 		measure_memory_types(&screen)
+	} else when RUN == "page-fault" {
+		fault_without_stack()
 	} else when RUN != "picture" {
-		#panic("RUN is none of: picture, memory-types")
+		#panic("RUN is none of: picture, memory-types, page-fault")
 	}
 	show_picture(&screen)
 	finish(true)

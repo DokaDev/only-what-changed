@@ -33,7 +33,7 @@ row :: proc(s: ^Screen, y: int) -> []u32 {
 	return s.pixels[y * s.pixels_a_line:][:s.width]
 }
 
-// Draws in ordinary memory, copies, reads back, and leaves the comparison from outside to tools/check_screen.py.
+// Draws in ordinary memory, copies, reads back, and leaves the comparison from outside to tools/check_boot.py.
 show_picture :: proc(screen: ^Screen) {
 	picture := screen^
 	picture.pixels = take_pixels(len(screen.pixels))

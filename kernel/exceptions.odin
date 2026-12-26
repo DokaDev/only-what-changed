@@ -52,3 +52,11 @@ exception :: proc "sysv" (e: ^Exception) -> ! {
 	fail("exception ", int(e.vector), ", error code ", Hex(e.error), ", rip ", Hex(e.rip), ", rsp ", Hex(e.rsp),
 		", cr2 ", Hex(read_cr2()))
 }
+
+// For tools/check_boot.py: arrives in exception() only if the entry brings its own stack.
+fault_without_stack :: asm() -> ! [#volatile, #align_stack] {
+	mov %rsp, 16
+	push 1 // to address 8
+.again:
+	jmp .again
+}
