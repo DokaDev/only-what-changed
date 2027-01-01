@@ -9,7 +9,7 @@ CELL :: Point{8, 16}
 Font :: [256][16]u8
 
 @(private, rodata)
-font_text := #load("../first-light/assets/font/spleen-8x16.bdf", string)
+font_text := #load("../uefi-elf-loader/assets/font/spleen-8x16.bdf", string)
 
 // Takes the font out of its text form, which is part of the program. Fails if a printable character is missing.
 @(require_results)

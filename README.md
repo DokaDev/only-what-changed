@@ -1,4 +1,4 @@
-# only-what-changed
+# partial-redraw
 
 Research notes: putting a picture on the screen without a graphics driver, all of it or only what changed, x86_64.
 The kernel writes the pixels itself, into the framebuffer the firmware set up.
@@ -17,7 +17,7 @@ Not looked at: windows that cover each other, drawing by the graphics card, wait
 
 ## Known before the start
 
-From the notes of [first-light](https://github.com/DokaDev/first-light):
+From the notes of [uefi-elf-loader](https://github.com/DokaDev/uefi-elf-loader):
 
 - The loader hands over the address of the framebuffer, width, height, bytes per line and where each colour sits in a pixel. A line may be longer in memory than its pixels.
 - It maps the framebuffer like ordinary memory and leaves it to the firmware to have it marked as not cached. In QEMU it is ordinary memory.

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* One segment for each set of rights, each on pages of its own: first-light/docs/boot-info.md, section 4. */
+/* One segment for each set of rights, each on pages of its own: uefi-elf-loader/docs/boot-info.md, section 4. */
 ENTRY(_start)
 
 PHDRS

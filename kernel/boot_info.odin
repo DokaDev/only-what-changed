@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 package kernel
 
-// Version 0.1 of what the loader hands over: first-light/docs/boot-info.md.
+// Version 0.1 of what the loader hands over: uefi-elf-loader/docs/boot-info.md.
 Boot_Info :: struct {
 	magic:                                    u64,
 	major, minor:                             u16,

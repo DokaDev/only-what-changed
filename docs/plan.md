@@ -2,7 +2,7 @@
 
 ## Parts used
 
-The loader, the machine and the font of [first-light](https://github.com/DokaDev/first-light), as a submodule at a fixed commit.
+The loader, the machine and the font of [uefi-elf-loader](https://github.com/DokaDev/uefi-elf-loader), as a submodule at a fixed commit.
 
 ## Ways to get a frame onto the screen
 

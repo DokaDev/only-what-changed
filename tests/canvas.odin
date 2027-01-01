@@ -108,7 +108,7 @@ Slow_Font :: [256][16][8]bool
 slow_font :: proc() -> ^Slow_Font {
 	font := new(Slow_Font)
 	context.allocator = context.temp_allocator
-	file := #load("../first-light/assets/font/spleen-8x16.bdf", string)
+	file := #load("../uefi-elf-loader/assets/font/spleen-8x16.bdf", string)
 	for part in strings.split(file, "STARTCHAR ") {
 		lines := strings.split_lines(part)
 		if len(lines) < 7 + 16 || !strings.has_prefix(lines[1], "ENCODING ") {continue}

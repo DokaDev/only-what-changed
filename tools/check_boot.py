@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Boot first-light/build/kernel.img and compare a capture of the screen with the checksum the kernel prints.
+"""Boot uefi-elf-loader/build/kernel.img and compare a capture of the screen with the checksum the kernel prints.
 
-Read from standard input in the container of first-light, see boot.sh:
+Read from standard input in the container of uefi-elf-loader, see boot.sh:
 python3 - kvm|tcg MiB run
 """
 import re

@@ -168,7 +168,7 @@ def workers():
 
 
 def copy(source, folder):
-    for part in "tests", "draw", "first-light/assets/font":
+    for part in "tests", "draw", "uefi-elf-loader/assets/font":
         shutil.copytree(os.path.join(source, part), os.path.join(folder, part))
 
 

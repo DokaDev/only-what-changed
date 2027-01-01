@@ -7,7 +7,7 @@ import "base:runtime"
 // What to do before a picture is shown, chosen by tools/boot.sh.
 RUN :: #config(RUN, "picture")
 
-// Entered by the loader of first-light. State of the machine: first-light/docs/boot-info.md, section 5.
+// Entered by the loader of uefi-elf-loader. State of the machine: uefi-elf-loader/docs/boot-info.md, section 5.
 @(export, link_name = "_start")
 start :: proc "sysv" (info: ^Boot_Info) -> ! {
 	context = kernel_context()

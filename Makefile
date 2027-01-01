@@ -11,7 +11,7 @@ test:
 	./dev tests/check.sh
 	./dev sh -c 'mkdir -p build && odin test kernel/memory_routines -o:speed -out:build/memory_routines_test -vet'
 
-# In QEMU with the loader of first-light, screen compared from outside. Then every picture with every way
+# In QEMU with the loader of uefi-elf-loader, screen compared from outside. Then every picture with every way
 # and form, each frame compared inside, and a page fault made on purpose. Needs /dev/kvm; tools/boot.sh tcg does not.
 boot:
 	tools/boot.sh kvm
